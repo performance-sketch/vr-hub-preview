@@ -34,6 +34,12 @@ header{height:250px;padding:56px 64px 0;display:flex;justify-content:space-betwe
 .vazio small{display:block;font-size:26px;font-weight:500;margin-top:16px;letter-spacing:.02em}
 .rodape{position:absolute;bottom:0;left:0;right:0;height:150px;display:flex;align-items:center;justify-content:space-between;padding:0 64px;border-top:1px solid rgba(255,255,255,.06);font-size:30px;color:#a1a1a6}
 .rodape .bls{display:flex;gap:10px}.rodape .bls i{width:44px;height:26px;border-radius:8px;display:block}
+/* nota de rodapé fixa (Programação → TV da sala de espera → Nota de rodapé) */
+#nota{position:absolute;left:40px;right:40px;bottom:170px;display:flex;gap:22px;align-items:flex-start;padding:28px 34px;border-radius:28px;background:rgba(245,196,0,.1);box-shadow:inset 0 0 0 2px rgba(245,196,0,.35);color:#f5c400;font-size:38px;line-height:1.25;font-weight:600}
+#nota[hidden]{display:none}
+#nota svg{flex:none;width:46px;height:46px;margin-top:-2px}
+#notaTxt{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.claro #nota{background:rgba(245,196,0,.16);box-shadow:inset 0 0 0 2px rgba(160,120,0,.35);color:#7a5f00}
 .offline{position:absolute;top:262px;right:64px;font-size:18px;color:#ff9f0a;letter-spacing:.08em}
 /* anúncio da Central de Avisos */
 #alerta{position:absolute;left:40px;right:40px;top:300px;border-radius:40px;padding:56px 60px;background:#f5c400;color:#141213;box-shadow:0 40px 120px rgba(0,0,0,.6);transform:translateY(-40px) scale(.96);opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;z-index:20}
@@ -63,8 +69,8 @@ body.pisca-pulseira::after{display:none} /* durante o piscar da pulseira, sem a 
 .voo.compacto .obs{font-size:32px;line-height:1.2;margin-top:6px;-webkit-line-clamp:2}
 .claro .voo .obs{color:#8a6d00}
 /* troca de idioma suave: o texto some (fade), troca e volta; os cards não piscam */
-#tit,.cab,#rod,#lista .prod,#lista .st,#lista .meta,#alerta>div{transition:opacity .5s ease}
-body.trocando #tit,body.trocando .cab,body.trocando #rod,body.trocando #lista .prod,body.trocando #lista .st,body.trocando #lista .meta,body.trocando #alerta>div{opacity:0}
+#tit,.cab,#rod,#notaTxt,#lista .prod,#lista .st,#lista .meta,#alerta>div{transition:opacity .5s ease}
+body.trocando #tit,body.trocando .cab,body.trocando #rod,body.trocando #notaTxt,body.trocando #lista .prod,body.trocando #lista .st,body.trocando #lista .meta,body.trocando #alerta>div{opacity:0}
 .sem-anim .voo:not(.destaque){animation:none}
 /* modo claro (botão "Modo claro/escuro", tecla T ou ?tema=claro) */
 body.claro{background:radial-gradient(1200px 1000px at 50% 0%,#ffffff 0%,#eceef2 60%);color:#1d1d1f}
@@ -88,6 +94,7 @@ body.claro{background:radial-gradient(1200px 1000px at 50% 0%,#ffffff 0%,#eceef2
 <div class="offline" id="off" hidden>SEM CONEXÃO · MOSTRANDO ÚLTIMOS DADOS</div>
 <div class="cab"><span id="hH"></span><span id="hV"></span><span id="hS"></span></div>
 <div id="lista"></div>
+<div id="nota" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span id="notaTxt"></span></div>
 <div id="alerta" aria-live="assertive"></div>
 <div class="rodape"><span id="rod"></span><span class="bls" id="bls"></span></div>
 <div class="amostra">AO VIVO · PROGRAMAÇÃO</div>
@@ -172,7 +179,11 @@ function render(){
  document.getElementById('bls').innerHTML=Object.values(OPS_PULSEIRAS).map(c=>`<i style="background:${c}"></i>`).join('');
  document.getElementById('off').hidden=!OPS.erro;
  if(alertaAtual)desenhaAlerta();
- const vs=proximos().slice(0,n),el=document.getElementById('lista');
+ // nota de rodapé: fica acima do rodapé; a lista de voos encolhe para não ficar por baixo dela
+ const nota=String((OPS.config&&OPS.config.notaTv)||'').trim(),ne=document.getElementById('nota');
+ ne.hidden=!nota;if(nota)document.getElementById('notaTxt').textContent=obsIdioma(nota);
+ const el=document.getElementById('lista');el.style.bottom=nota?(150+20+ne.offsetHeight+20)+'px':'';
+ const vs=proximos().slice(0,n);
  if(!vs.length){el.innerHTML=`<div class="vazio">${OPS.ok||OPS.erro?t.nada:'…'}<small>${OPS.ok?t.nadaSub:''}</small></div>`;return}
  const comp=n>5?' compacto':'';
  el.innerHTML=vs.map(v=>`<div class="voo${comp}${v.status==='CANCELADO'?' cancel':''}${destaque===v.id?' destaque':''}">

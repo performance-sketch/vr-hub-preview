@@ -604,6 +604,7 @@
   let progOpen = null; // voo com a lista de PAX aberta
   const emptyFlight = () => ({ hora: '', pax: 1, pulseira: 'BRANCA', produto: 'DOORS_OFF_30', tipo: 'REGULAR', status: 'A CONFIRMAR', obs: '', obsTv: false });
   let progForm = emptyFlight();
+  let notaRascunho = null; // texto da nota de rodapé enquanto é editado (não se perde se a tela atualizar)
 
   function opBar() {
     return `<div class="card pad" style="display:flex;align-items:center;gap:12px;margin-bottom:24px;flex-wrap:wrap">
@@ -636,7 +637,11 @@
           </form>` : `<div class="section-title" style="margin-top:0">Seu acesso</div><div class="card pad muted small">Perfil <b>${esc(OPS.operador?.perfilNome || '')}</b>: ${pode('pax') ? 'consulta os voos, faz o check-in dos passageiros e troca a cor da pulseira. Horário e PAX: pela edição rápida do Dashboard. Status e cadastro de voos ficam com a operação.' : 'consulta os voos e passageiros, sem alterar.'}</div>`}
           ${pode('config') ? `<div class="section-title">TV da sala de espera</div>
           <div class="card pad"><label class="f">Voos exibidos ao mesmo tempo</label>
-            <div class="stepper"><input class="input" id="tvVoos" type="number" min="1" max="12" value="${OPS.config.tvVoos}"><button class="btn" id="saveTv">Salvar</button></div></div>` : ''}
+            <div class="stepper"><input class="input" id="tvVoos" type="number" min="1" max="12" value="${OPS.config.tvVoos}"><button class="btn" id="saveTv">Salvar</button></div>
+            <label class="f" style="margin-top:16px">Nota de rodapé (fixa na TV)</label>
+            <textarea class="input" id="notaTv" rows="2" maxlength="300" placeholder="Ex.: Condições meteorológicas podem causar atrasos nos voos de hoje.">${esc(notaRascunho ?? (OPS.config.notaTv || ''))}</textarea>
+            <div class="small muted" style="margin-top:6px">Aparece no pé da TV até ser removida. Em inglês e espanhol, é traduzida automaticamente.</div>
+            <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" id="saveNota">Salvar nota</button>${OPS.config.notaTv ? '<button class="btn" id="delNota">Remover nota</button>' : ''}</div></div>` : ''}
         </div>
         <div><div class="section-title" style="margin-top:0">Voos programados · ${br(progDate)} <span>${list.length} voo${list.length === 1 ? '' : 's'} · ${list.reduce((a, v) => a + v.pax, 0)} PAX</span></div>
           ${list.length ? `<div class="list">${list.map(v => `<div class="item" style="flex-wrap:wrap">
@@ -696,6 +701,10 @@
     const ce = root.querySelector('#cancelEdit'); if (ce) ce.onclick = () => { progEdit = null; progForm = emptyFlight(); render(); };
     }
     const st = root.querySelector('#saveTv'); if (st) st.onclick = () => acaoOps({ tipo: 'config', tvVoos: +root.querySelector('#tvVoos').value }, 'Configuração da TV salva');
+    const nt = root.querySelector('#notaTv'); if (nt) nt.oninput = () => { notaRascunho = nt.value; };
+    const salvaNota = async txt => { const r = await acaoOps({ tipo: 'config', notaTv: txt }, txt.trim() ? 'Nota de rodapé publicada na TV' : 'Nota de rodapé removida da TV'); if (r) { notaRascunho = null; render(); } };
+    const sn = root.querySelector('#saveNota'); if (sn) sn.onclick = () => salvaNota(nt.value);
+    const dn = root.querySelector('#delNota'); if (dn) dn.onclick = () => salvaNota('');
     root.querySelectorAll('[data-status]').forEach(s => s.onchange = () => acaoOps({ tipo: 'editar_voo', id: s.dataset.status, mudancas: { status: s.value } }));
     root.querySelectorAll('[data-obstv]').forEach(b => b.onclick = () => { const v = OPS.voos.find(x => x.id === b.dataset.obstv);
       acaoOps({ tipo: 'editar_voo', id: v.id, mudancas: { obsTv: !v.obsTv } }, v.obsTv ? 'Observação escondida da TV' : 'Observação aparecendo no Painel de Status'); });
