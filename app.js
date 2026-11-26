@@ -602,7 +602,7 @@
   let progDate = today();
   let progEdit = null;
   let progOpen = null; // voo com a lista de PAX aberta
-  const emptyFlight = () => ({ hora: '', pax: 1, pulseira: 'BRANCA', produto: 'DOORS_OFF_30', tipo: 'REGULAR', status: 'A CONFIRMAR', obs: '', obsTv: false });
+  const emptyFlight = () => ({ hora: '', pax: 1, pulseira: 'BRANCA', produto: 'DOORS_OFF_30', tipo: 'REGULAR', status: 'A CONFIRMAR', obs: '', obsTv: false, embarque: '' });
   let progForm = emptyFlight();
   let notaRascunho = null; // texto da nota de rodapé enquanto é editado (não se perde se a tela atualizar)
 
@@ -626,6 +626,9 @@
           <form class="card pad" id="flightForm">
             <div class="row2"><div><label class="f">Horário</label><input type="time" class="input" name="hora" value="${f.hora}" required></div>
               <div><label class="f">PAX</label><div class="stepper"><button type="button" class="icon-btn" data-pax="-1">${icon('minus')}</button><input class="input" name="pax" type="number" min="0" max="30" value="${f.pax}"><button type="button" class="icon-btn" data-pax="1">${icon('plus')}</button></div></div></div>
+            <div class="field"><label class="f">Embarque (opcional) · aparece na TV como "Board at"</label>
+              <div style="display:flex;gap:8px;align-items:center"><input type="time" class="input" name="embarque" value="${f.embarque || ''}" style="flex:1">
+                <button type="button" class="btn" data-emb="20" title="Horário do voo menos 20 minutos">20 min antes</button>${f.embarque ? '<button type="button" class="btn" data-emb="0">Limpar</button>' : ''}</div></div>
             <div class="field"><label class="f">Produto</label>${seg('produto', Object.entries(PRODUTOS), 1)}</div>
             <div class="field"><label class="f">Fita / pulseira</label>${seg('pulseira', Object.keys(FITAS).map(k => [k, `<span class="swatch" style="background:${FITAS[k]}"></span>${k}`]))}</div>
             <div class="field"><label class="f">Tipo</label>${seg('tipo', [['REGULAR', 'REGULAR'], ['PRIVADO', 'PRIVADO']])}</div>
@@ -647,7 +650,7 @@
           ${list.length ? `<div class="list">${list.map(v => `<div class="item" style="flex-wrap:wrap">
               <span class="f-time">${v.hora}</span>
               <div class="grow"><div class="title" style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:${FITAS[v.pulseira]}"></span>${v.pulseira}</div>
-                <div class="meta">${v.pax} PAX · ${PRODUTOS[v.produto]} · ${v.tipo}</div></div>
+                <div class="meta">${v.pax} PAX · ${PRODUTOS[v.produto]} · ${v.tipo}${v.embarque ? ` · Embarque ${v.embarque}` : ''}</div></div>
               ${badge(v.status)}
               ${pode('voo') ? `<select class="input" style="width:150px" data-status="${v.id}">${STATUS.map(s => `<option ${s === v.status ? 'selected' : ''}>${s}</option>`).join('')}</select>`
                 : pode('pulseira') ? `<select class="input" style="width:130px" data-pulseira="${v.id}" aria-label="Pulseira do voo das ${v.hora}">${Object.keys(FITAS).map(k => `<option value="${k}" ${k === v.pulseira ? 'selected' : ''}>${k}</option>`).join('')}</select>` : ''}
@@ -687,7 +690,11 @@
     const form = root.querySelector('#flightForm');
     root.querySelectorAll('[data-pulseira]').forEach(s => s.onchange = () => acaoOps({ tipo: 'editar_voo', id: s.dataset.pulseira, mudancas: { pulseira: s.value } }, 'Pulseira atualizada'));
     if (form) {
-    const sync = () => { progForm.hora = form.hora.value; progForm.pax = Math.max(0, +form.pax.value || 0); progForm.status = form.status.value; progForm.obs = form.obs.value; progForm.obsTv = form.obsTv.checked; };
+    const sync = () => { progForm.hora = form.hora.value; progForm.pax = Math.max(0, +form.pax.value || 0); progForm.status = form.status.value; progForm.obs = form.obs.value; progForm.obsTv = form.obsTv.checked; progForm.embarque = form.embarque.value; };
+    form.querySelectorAll('[data-emb]').forEach(b => b.onclick = () => { sync(); const n = +b.dataset.emb;
+      if (n && !progForm.hora) return toast('Informe o horário do voo primeiro');
+      if (!n) progForm.embarque = ''; else { const [h, m] = progForm.hora.split(':').map(Number), t = (h * 60 + m - n + 1440) % 1440; progForm.embarque = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; }
+      render(); });
     form.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sync(); progForm[b.dataset.k] = b.dataset.v; render(); });
     form.querySelectorAll('[data-pax]').forEach(b => b.onclick = () => { sync(); progForm.pax = Math.max(0, progForm.pax + +b.dataset.pax); form.pax.value = progForm.pax; });
     form.onsubmit = async e => {
@@ -711,7 +718,7 @@
     root.querySelectorAll('[data-paxopen]').forEach(b => b.onclick = () => { progOpen = progOpen === b.dataset.paxopen ? null : b.dataset.paxopen; render(); });
     root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
       const v = OPS.voos.find(x => x.id === b.dataset.edit); progEdit = v.id;
-      progForm = { hora: v.hora, pax: v.pax, pulseira: v.pulseira, produto: v.produto, tipo: v.tipo, status: v.status, obs: v.obs || '', obsTv: !!v.obsTv }; render(); window.scrollTo(0, 0);
+      progForm = { hora: v.hora, pax: v.pax, pulseira: v.pulseira, produto: v.produto, tipo: v.tipo, status: v.status, obs: v.obs || '', obsTv: !!v.obsTv, embarque: v.embarque || '' }; render(); window.scrollTo(0, 0);
     });
     root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
       const v = OPS.voos.find(x => x.id === b.dataset.del);

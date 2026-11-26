@@ -24,6 +24,10 @@ header{height:250px;padding:56px 64px 0;display:flex;justify-content:space-betwe
 .voo.compacto .meta{font-size:22px;margin-top:6px}
 .voo .meta .bl{width:62px;height:36px;border-radius:10px;display:inline-block;flex:none}
 .voo.compacto .meta .bl{width:46px;height:26px}
+.voo .meta:has(.emb){flex-wrap:wrap;row-gap:10px}
+.voo .meta .emb{white-space:nowrap;margin-left:6px;padding:6px 18px;border-radius:999px;background:rgba(255,255,255,.08);color:#f5f5f7;font-weight:600}
+.voo .meta .emb b{font-variant-numeric:tabular-nums}
+.claro .voo .meta .emb{background:rgba(0,0,0,.06);color:#1d1d1f}
 .voo .cod{font-variant-numeric:tabular-nums;color:#d8d4d0}
 .st{justify-self:end;font-size:30px;font-weight:700;letter-spacing:.06em;padding:14px 26px;border-radius:999px;background:rgba(255,255,255,.06);text-align:center;min-width:230px}
 .voo.compacto .st{font-size:22px;padding:10px 18px;min-width:190px}
@@ -153,6 +157,7 @@ const AVISO={
  geral:{pt:['AVISO','Aviso'],en:['NOTICE','Notice'],es:['AVISO','Aviso']},
  inicio5:{pt:['INÍCIO EM 5 MIN','Início em 5 minutos'],en:['STARTING IN 5 MIN','Starting in 5 minutes'],es:['COMIENZA EN 5 MIN','Comienza en 5 minutos']}};
 const PUL_TXT={pt:c=>'pulseira '+c,en:c=>c+' wristband',es:c=>'pulsera '+c};
+const BOARD_TXT={pt:'Embarque às',en:'Board at',es:'Embarque a las'};
 const SALA_TXT={pt:'Sala',en:'Room',es:'Sala'};
 
 const agoraMin=()=>{if(param('hora')){const[a,b]=param('hora').split(':').map(Number);return a*60+b}const p=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date());return +p.find(x=>x.type==='hour').value*60+ +p.find(x=>x.type==='minute').value};
@@ -190,7 +195,7 @@ function render(){
  el.innerHTML=vs.map(v=>`<div class="voo${comp}${v.status==='CANCELADO'?' cancel':''}${destaque===v.id?' destaque':''}">
    <div class="hora">${v.hora}</div>
    <div><div class="prod">${PROD[lang][v.produto]||v.produtoNome}${v.tipo==='PRIVADO'?' · '+({pt:'Privativo',en:'Private',es:'Privado'})[lang]:''}</div>
-     <div class="meta"><span class="bl" style="background:${OPS_PULSEIRAS[v.pulseira]};${v.pulseira==='PRETA'?'box-shadow:0 0 0 2px rgba(255,255,255,.35)':''}"></span><span>${t.cor[v.pulseira]}</span></div>${v.obsTv&&v.obs?`<div class="obs">${opsEsc(obsIdioma(v.obs))}</div>`:''}</div>
+     <div class="meta"><span class="bl" style="background:${OPS_PULSEIRAS[v.pulseira]};${v.pulseira==='PRETA'?'box-shadow:0 0 0 2px rgba(255,255,255,.35)':''}"></span><span>${t.cor[v.pulseira]}</span>${v.embarque?`<span class="emb">${BOARD_TXT[lang]} <b>${opsEsc(v.embarque)}</b></span>`:''}</div>${v.obsTv&&v.obs?`<div class="obs">${opsEsc(obsIdioma(v.obs))}</div>`:''}</div>
    ${OPS_STATUS_TV.includes(v.status)?`<div class="st" style="color:${OPS_TXT_STATUS[v.status]};background:${OPS_COR_STATUS[v.status]}">${t.st[v.status]}</div>`:'<div></div>'}</div>`).join('');
 }
 
