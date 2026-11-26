@@ -162,9 +162,10 @@ let destaque=null;
 // comentários traduzidos automaticamente (servidor /api/traduzir); enquanto não chega, mostra o original
 const TRAD={};
 function obsIdioma(txt){
- const k=String(txt).trim(); if(lang==='pt'||!k) return k;
+ // busca a tradução já em PT, para a troca para EN/ES ser imediata
+ const k=String(txt).trim(); if(!k) return k;
  if(!TRAD[k]){TRAD[k]={pendente:true};fetch(OPS_API+'/traduzir?q='+encodeURIComponent(k)).then(r=>r.json()).then(j=>{TRAD[k]=j;render()}).catch(()=>{TRAD[k]={};setTimeout(()=>{delete TRAD[k]},60e3)})}
- return TRAD[k][lang]||k;
+ return lang==='pt'?k:(TRAD[k][lang]||k);
 }
 
 // próximos voos: ordenados pelo horário; finalizados saem; cancelados ficam até 30 min depois do horário
