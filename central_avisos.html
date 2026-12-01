@@ -174,7 +174,7 @@
   <label class="rot" for="texto">Texto a ser falado</label>
   <textarea id="texto" maxlength="600" spellcheck="true" autocomplete="off"></textarea>
   <div id="livreSec" hidden>
-    <p class="dica" style="margin:6px 0 10px">Anúncio personalizado: escreva o texto em português acima (ex.: Atenção, passageiro Lui, dirija-se ao balcão). Para falar também em inglês e espanhol, preencha abaixo; idiomas sem texto não são falados.</p>
+    <p class="dica" style="margin:6px 0 10px">Anúncio personalizado: escreva o texto em português acima (ex.: Atenção, passageiro Lui, dirija-se ao balcão). Os outros idiomas marcados são traduzidos automaticamente. Se quiser outra frase em inglês ou espanhol, escreva abaixo (substitui a tradução automática).</p>
     <label class="rot" for="livreEn">Inglês (opcional)</label>
     <textarea id="livreEn" class="campoM" lang="en" maxlength="600" rows="2"></textarea>
     <label class="rot" for="livreEs">Espanhol (opcional)</label>
@@ -795,7 +795,8 @@ if(typeof module!=='undefined'){ module.exports={ENCERRAMENTO_REF:ENCERRAMENTO_R
     var plano;
     if(livreAtivo()){
       var tx={pt:texto, en:$('livreEn').value.replace(/\s+/g,' ').trim(), es:$('livreEs').value.replace(/\s+/g,' ').trim()};
-      plano=estado.idiomas.filter(function(c){ return tx[c]; }).map(function(c){ return {c:c, texto:aplicaModelo(tx[c], {sala:salaIdioma(c)}), traduzir:false}; });
+      /* idioma com texto escrito à mão usa esse texto; os demais são traduzidos automaticamente do português */
+      plano=estado.idiomas.map(function(c){ return tx[c] ? {c:c, texto:aplicaModelo(tx[c], {sala:salaIdioma(c)}), traduzir:false} : {c:c, texto:aplicaModelo(texto, {sala:salaIdioma(c)}), traduzir:c!=='pt'}; });
       if(!plano.length) plano=[{c:'pt', texto:aplicaModelo(texto, {sala:salaIdioma('pt')}), traduzir:false}];
     } else plano=planoFala(texto, estado.idiomas, chamada);
     var gTipo=gongoAtual();

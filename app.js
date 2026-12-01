@@ -11,8 +11,8 @@
   const TIPOS_LOG = { cadastro: 'Cadastro', alteracao: 'Alteração', status: 'Status', horario: 'Horário', pax: 'PAX', pulseira: 'Pulseira', exclusao: 'Exclusão', aviso: 'Aviso', config: 'Configuração', registro: 'Registro de voos', acesso: 'Acesso (login)', usuario: 'Usuários e permissões', venda: 'Câmeras', escala: 'Escala' };
   const SETORES = { gestao: 'Gestão', coordenacao: 'Coordenação do Terminal', operacao: 'Operação', vendas: 'Vendas' };
   const SETOR_ORDER = ['gestao', 'coordenacao', 'operacao', 'vendas'];
-  const ESC = { T: 'Trabalho', F: 'Folga', V: 'Férias', M: 'Dispensa médica' };
-  const PRES = { T: 'Presente', F: 'Folga', V: 'Férias', M: 'Disp. médica', N: 'Não informado' };
+  const ESC = { T: 'Trabalho', F: 'Folga', V: 'Férias', M: 'Dispensa médica', A: 'Ausente' };
+  const PRES = { T: 'Presente', F: 'Folga', V: 'Férias', M: 'Disp. médica', A: 'Ausente', N: 'Não informado' };
   const MODELOS = { GoPro: 'GoPro', '360': 'Câmera 360°' };
   const DOW = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
   const MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -111,6 +111,7 @@
       if (d.igual) return false;
       if (!d.operador && !window.SEED_DEV) { travar(); return false; }
       Object.assign(OPS, { date, rev: d.rev, voos: d.voos, config: d.config, avisos: d.avisos, operador: d.operador, hoje: d.hoje });
+      if (d.agora) OPS.relogio = Date.parse(d.agora) - Date.now(); // diferença do relógio deste aparelho para o servidor
       // perfil mudou: quem perdeu o acesso à escala/comissões tem os dados apagados deste aparelho; quem ganhou, recebe
       if (DB && !window.SEED_DEV && (!!DB.restrito === pode('dados'))) { try { localStorage.removeItem(KEY); } catch (e) { /* */ } location.reload(); return false; }
       if (d.registros !== undefined) OPS.registros = d.registros;
@@ -239,7 +240,9 @@
 
   const person = id => DB.team.find(t => t.id === id);
   const pname = id => person(id)?.name || '—';
-  const bySetor = s => DB.team.filter(t => t.setor === s);
+  // funcionário com "último dia" (p.ate) sai da escala e das câmeras a partir do dia seguinte; o histórico continua
+  const ativoEm = (p, s) => !p || !p.ate || !s || s <= p.ate;
+  const bySetor = (sec, s) => DB.team.filter(t => t.setor === sec && ativoEm(t, s));
 
   // ---------- Cálculos ----------
   const regVoos = r => r.v30 + r.v45;
@@ -285,7 +288,10 @@
   const comissaoLista = () => (Array.isArray(OPS.comissao) ? OPS.comissao : DB.team.map(t => ({ id: t.id, nome: t.name })));
   const vname = id => comissaoLista().find(p => p.id === id)?.nome || person(id)?.name || '—';
   // quem saiu da lista mas vendeu no ciclo continua no ranking (fora: true), para os totais baterem
-  function sellerRank(c, lista = comissaoLista()) {
+  // quem tem "último dia" antes do início do ciclo não aparece mais na comissão (as vendas antigas continuam)
+  const pessoaDaComissao = p => person(p.id) || DB.team.find(t => t.name.toLowerCase() === String(p.nome || '').toLowerCase());
+  const comissaoDoCiclo = c => comissaoLista().filter(p => ativoEm(pessoaDaComissao(p), c.start));
+  function sellerRank(c, lista = comissaoDoCiclo(c)) {
     const sales = salesOf(c);
     const extras = [...new Set(sales.map(v => v.vendedor))].filter(id => !lista.some(p => p.id === id)).map(id => ({ id, nome: vname(id), fora: true }));
     return [...lista, ...extras].map(p => {
@@ -412,6 +418,47 @@
       ${withFoot && OPS.operador && !adm && list.length ? `<div class="qe-nota">Horário e PAX: edição rápida para Administrador e Balcão${pode('voo') ? ' (use Editar na Programação)' : ''}.${qePul ? '' : ' Seu perfil só consulta os voos.'}</div>` : ''}
       ${withFoot ? `<div class="board-foot"><a href="#/programacao">${pode('voo') ? 'Cadastrar e editar voos →' : 'Ver voos e passageiros →'}</a></div>` : ''}</div>`;
   }
+  // ---------- Voos no ar: barra DEP → ETA ----------
+  // DEP = horário de acionamento (campo interno da Programação); ETA = acionamento + 30/45 min do produto.
+  // No fim do tempo o servidor marca o voo como FINALIZADO sozinho e ele sai daqui.
+  const hms = ms => { const t = Math.max(0, Math.floor(ms / 1000)); return `${pad(Math.floor(t / 3600))}:${pad(Math.floor(t / 60) % 60)}:${pad(t % 60)}`; };
+  const agoraSrv = () => Date.now() + (OPS.relogio || 0);
+  const inicioVoo = v => Date.parse(`${v.data}T${v.acionamento}:00-03:00`);
+  const somaMin = (hm, min) => { const [h, m] = hm.split(':').map(Number), t = (h * 60 + m + min) % 1440; return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; };
+  function voosNoAr(s) {
+    const list = OPS.date === s ? OPS.voos.filter(v => v.data === s && v.acionamento && !['FINALIZADO', 'CANCELADO'].includes(v.status)) : [];
+    if (!list.length) return '';
+    const linhas = list.map(v => {
+      const min = PROD_MIN[v.produto] || 30;
+      const nome = v.tipo === 'PRIVADO' ? 'PRIVADO ' + min : PROD_CURTO[v.produto];
+      return `<div class="noar" data-noar="${inicioVoo(v)}" data-dur="${min * 60000}">
+        <div class="noar-info"><b>Voo das ${esc(v.hora)}</b> · ${esc(nome || '')} · <span class="dot" style="background:${FITAS[v.pulseira]}"></span>${esc(v.pulseira.charAt(0) + v.pulseira.slice(1).toLowerCase())} · ${v.pax} PAX</div>
+        <div class="noar-linha">
+          <div class="noar-ponta"><span>DEP</span><b>${esc(v.acionamento)}</b></div>
+          <div class="noar-trilho">
+            <div class="noar-tempos"><span class="noar-dec">00:00:00</span><span class="noar-rest">${hms(min * 60000)}</span></div>
+            <div class="noar-barra"><div class="noar-fill"></div></div>
+          </div>
+          <div class="noar-ponta"><span>ETA</span><b>${somaMin(v.acionamento, min)}</b></div>
+        </div></div>`;
+    }).join('');
+    return `<div class="card pad noar-card"><div class="chart-head"><b>${icon('heli')} Voos no ar</b><span class="muted small">tempo de voo · tempo restante</span></div>${linhas}</div>`;
+  }
+  // atualiza só os números e a barra a cada segundo (sem redesenhar a página)
+  let pedeFim = 0;
+  function tickVoosNoAr() {
+    const now = agoraSrv();
+    document.querySelectorAll('[data-noar]').forEach(el => {
+      const dep = +el.dataset.noar, dur = +el.dataset.dur, dec = now - dep, rest = dur - dec;
+      const espera = dec < 0, fim = rest <= 0;
+      el.classList.toggle('espera', espera); el.classList.toggle('fim', fim);
+      el.querySelector('.noar-fill').style.width = Math.min(100, Math.max(0, dec / dur * 100)) + '%';
+      el.querySelector('.noar-dec').textContent = espera ? 'aciona em ' + hms(-dec) : hms(dec);
+      el.querySelector('.noar-rest').textContent = fim ? 'finalizando…' : hms(rest);
+      // fim do tempo: pede o estado ao servidor (que marca FINALIZADO) sem esperar a próxima rodada
+      if (fim && Date.now() - pedeFim > 4000) { pedeFim = Date.now(); loadOps(OPS.date, true).then(ch => { if (ch) render(); }); }
+    });
+  }
   function totalsBox(s) {
     const t = cycleTotals(cycleOf(s));
     return `<div class="card totals">
@@ -422,7 +469,7 @@
   function escalaDia(s, withLink) {
     if (!pode('dados') && !window.SEED_DEV) return `<div class="esc-card"><div class="esc-head">${icon('users')}<h2>Escala do dia</h2></div><div class="esc-body"><span class="muted small">Disponível só para Gestão e Administração.</span></div></div>`;
     const groups = SETOR_ORDER.map(sec => {
-      const ps = bySetor(sec); if (!ps.length) return '';
+      const ps = bySetor(sec, s); if (!ps.length) return '';
       return `<div class="esc-group">${icon(SETOR_ICON[sec])} ${SETORES[sec]}</div>` +
         ps.map(p => { const st = statusOn(p, s); return `<div class="esc-person">${esc(p.name)}<span class="badge pres ${st}">${PRES[st]}</span></div>`; }).join('');
     }).join('');
@@ -449,25 +496,15 @@
   function pageDashboard() {
     const s = today(), c = cycleOf(s), days = cycleDays(c);
     const evo = days.map(d => { const f = dayFlights(d); return { v: f.voos, tip: `${brShort(d)}: ${f.voos} voos` }; });
-    const folgas = [];
-    for (let i = 1; i < 14; i++) {
-      const d = addDays(s, i);
-      DB.team.forEach(p => { if (statusOn(p, d) === 'F') folgas.push([d, p.name]); });
-    }
     // indicadores do ciclo (total de voos, horas, evolução): só para quem acessa a tela Voos (não para o Balcão)
-    if (!pode('registros') && !window.SEED_DEV) return `<div class="dash-grid"><div>${flightBoard(s, true)}</div><div>${escalaDia(s, true)}</div></div>`;
+    if (!pode('registros') && !window.SEED_DEV) return `<div class="dash-grid"><div>${flightBoard(s, true)}${voosNoAr(s)}</div><div>${escalaDia(s, true)}</div></div>`;
     return `<div class="dash-grid">
-        <div>${flightBoard(s, true)}${totalsBox(s)}
+        <div>${flightBoard(s, true)}${voosNoAr(s)}${totalsBox(s)}
           <div class="foot-note"><span>Resultados realizados · Ciclo ${cycleLabel(c)}</span><a href="#/voos">Registrar voos →</a></div></div>
         <div>${escalaDia(s, true)}</div>
       </div>
-      <div class="section-title">Evolução e próximas folgas</div>
-      <div class="dash-grid">
-        <div class="card pad"><div class="chart-head"><b>Evolução dos voos no ciclo</b><span class="muted small">voos por dia</span></div>${bars(evo, cycleAxis(days))}</div>
-        <div class="card pad"><div class="muted small" style="margin-bottom:10px">Próximas folgas (14 dias)</div>
-          ${folgas.length ? folgas.map(([d, n]) => `<div style="display:flex;justify-content:space-between;padding:5px 0"><span class="muted">${brShort(d)}</span><span>${esc(n)}</span></div>`).join('') : '<span class="muted">Nenhuma folga nos próximos dias.</span>'}
-        </div>
-      </div>`;
+      <div class="section-title">Evolução</div>
+      <div class="card pad"><div class="chart-head"><b>Evolução dos voos no ciclo</b><span class="muted small">voos por dia</span></div>${bars(evo, cycleAxis(days))}</div>`;
   }
 
   // ---------- Anúncio pelo sino (dashboard): publica na TV e fala na hora, sem sair da página ----------
@@ -602,8 +639,9 @@
   let progDate = today();
   let progEdit = null;
   let progOpen = null; // voo com a lista de PAX aberta
-  const emptyFlight = () => ({ hora: '', pax: 1, pulseira: 'BRANCA', produto: 'DOORS_OFF_30', tipo: 'REGULAR', status: 'A CONFIRMAR', obs: '', obsTv: false, embarque: '' });
-  let progForm = emptyFlight();
+  const emptyFlight = () => ({ hora: '', pax: 1, pulseira: 'BRANCA', produto: 'DOORS_OFF_30', tipo: 'REGULAR', status: 'A CONFIRMAR', obs: '', obsTv: false, embarque: '', acionamento: '' });
+  let progForm = emptyFlight();       // novo voo (coluna da esquerda)
+  let progEditForm = null;            // voo sendo editado dentro do próprio card
   let notaRascunho = null; // texto da nota de rodapé enquanto é editado (não se perde se a tela atualizar)
 
   function opBar() {
@@ -612,32 +650,39 @@
         : `<span class="muted">Entre com seu nome e PIN para cadastrar ou alterar voos. Tudo fica registrado no histórico.</span><button class="btn primary" id="opIn" style="margin-left:auto">Entrar como operador</button>`}
       ${OPS.erro ? `<span class="small" style="color:var(--red);width:100%">Sem conexão com o servidor: ${esc(OPS.erro)}</span>` : ''}</div>`;
   }
-  function pageProgramacao() {
-    if (OPS.date !== progDate && OPS.pedido !== progDate) { OPS.pedido = progDate; loadOps(progDate, true).then(() => { OPS.pedido = null; render(); }); }
-    const list = OPS.date === progDate ? OPS.voos.slice() : [];
-    const f = progForm;
+  // formulário do voo: "novo" (coluna da esquerda) ou "edit" (aberto dentro do card do voo, na lista)
+  function flightFormHtml(f, edit) {
     const seg = (key, opts, cols = 2) => `<div class="seg" style="grid-template-columns:repeat(${cols},1fr)">${opts.map(([v, l]) => `<button type="button" data-k="${key}" data-v="${v}" class="${String(f[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    return `<div class="page-head"><div><h1>Programação de voos</h1><p>Fonte única dos voos e PAX: alimenta o Status de Voo, a TV da sala de espera, a TV do escritório e a Central de Avisos.</p></div>
-        <a class="btn" href="#/painel">${icon('tv')} Abrir painel da TV</a></div>
-      ${opBar()}
-      <div class="datebar"><button class="icon-btn" data-nav="-1">${icon('left')}</button><input type="date" class="input" id="progDate" value="${progDate}"><button class="icon-btn" data-nav="1">${icon('right')}</button><span class="muted">${dowName(progDate)}, ${br(progDate)}</span></div>
-      <div class="prog-grid">
-        <div>${pode('voo') ? `<div class="section-title" style="margin-top:0">${progEdit ? 'Editar voo' : 'Novo voo'}</div>
-          <form class="card pad" id="flightForm">
+    return `<form class="${edit ? 'flight-form-edit' : 'card pad'} flight-form" data-ff="${edit ? 'edit' : 'novo'}">
             <div class="row2"><div><label class="f">Horário</label><input type="time" class="input" name="hora" value="${f.hora}" required></div>
               <div><label class="f">PAX</label><div class="stepper"><button type="button" class="icon-btn" data-pax="-1">${icon('minus')}</button><input class="input" name="pax" type="number" min="0" max="30" value="${f.pax}"><button type="button" class="icon-btn" data-pax="1">${icon('plus')}</button></div></div></div>
             <div class="field"><label class="f">Embarque (opcional) · aparece na TV como "Board at"</label>
               <div style="display:flex;gap:8px;align-items:center"><input type="time" class="input" name="embarque" value="${f.embarque || ''}" style="flex:1">
                 <button type="button" class="btn" data-emb="20" title="Horário do voo menos 20 minutos">20 min antes</button>${f.embarque ? '<button type="button" class="btn" data-emb="0">Limpar</button>' : ''}</div></div>
+            <div class="field"><label class="f">Acionamento do helicóptero · uso interno (não aparece na TV)</label>
+              <div style="display:flex;gap:8px;align-items:center"><input type="time" class="input" name="acionamento" value="${f.acionamento || ''}" style="flex:1">
+                <button type="button" class="btn" data-acion="agora" title="Preenche com a hora atual">Agora</button>${f.acionamento ? '<button type="button" class="btn" data-acion="0">Limpar</button>' : ''}</div>
+              <div class="small muted" style="margin-top:4px">Inicia a barra "Voos no ar" do Dashboard; no fim dos ${PROD_MIN[f.produto] || 30} min o voo vira FINALIZADO sozinho.</div></div>
             <div class="field"><label class="f">Produto</label>${seg('produto', Object.entries(PRODUTOS), 1)}</div>
             <div class="field"><label class="f">Fita / pulseira</label>${seg('pulseira', Object.keys(FITAS).map(k => [k, `<span class="swatch" style="background:${FITAS[k]}"></span>${k}`]))}</div>
             <div class="field"><label class="f">Tipo</label>${seg('tipo', [['REGULAR', 'REGULAR'], ['PRIVADO', 'PRIVADO']])}</div>
             <div class="field"><label class="f">Status</label><select class="input" name="status">${STATUS.map(s => `<option ${s === f.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
             <div class="field"><label class="f">Observação (opcional)</label><input class="input" name="obs" maxlength="300" value="${esc(f.obs)}">
               <label class="obs-tv"><input type="checkbox" name="obsTv" ${f.obsTv ? 'checked' : ''}> Mostrar no Painel de Status (TV)</label></div>
-            <button class="btn primary" style="width:100%;justify-content:center">${progEdit ? 'Salvar alterações' : 'Cadastrar voo'}</button>
-            ${progEdit ? '<button type="button" class="btn" id="cancelEdit" style="width:100%;justify-content:center;margin-top:8px">Cancelar edição</button>' : ''}
-          </form>` : `<div class="section-title" style="margin-top:0">Seu acesso</div><div class="card pad muted small">Perfil <b>${esc(OPS.operador?.perfilNome || '')}</b>: ${pode('pax') ? 'consulta os voos, faz o check-in dos passageiros e troca a cor da pulseira. Horário e PAX: pela edição rápida do Dashboard. Status e cadastro de voos ficam com a operação.' : 'consulta os voos e passageiros, sem alterar.'}</div>`}
+            <button class="btn primary" style="width:100%;justify-content:center">${edit ? 'Salvar alterações' : 'Cadastrar voo'}</button>
+            ${edit ? '<button type="button" class="btn" data-cancel style="width:100%;justify-content:center;margin-top:8px">Cancelar edição</button>' : ''}
+          </form>`;
+  }
+  function pageProgramacao() {
+    if (OPS.date !== progDate && OPS.pedido !== progDate) { OPS.pedido = progDate; loadOps(progDate, true).then(() => { OPS.pedido = null; render(); }); }
+    const list = OPS.date === progDate ? OPS.voos.slice() : [];
+    return `<div class="page-head"><div><h1>Programação de voos</h1><p>Fonte única dos voos e PAX: alimenta o Status de Voo, a TV da sala de espera, a TV do escritório e a Central de Avisos.</p></div>
+        <a class="btn" href="#/painel">${icon('tv')} Abrir painel da TV</a></div>
+      ${opBar()}
+      <div class="datebar"><button class="icon-btn" data-nav="-1">${icon('left')}</button><input type="date" class="input" id="progDate" value="${progDate}"><button class="icon-btn" data-nav="1">${icon('right')}</button><span class="muted">${dowName(progDate)}, ${br(progDate)}</span></div>
+      <div class="prog-grid">
+        <div>${pode('voo') ? `<div class="section-title" style="margin-top:0">Novo voo</div>
+          ${flightFormHtml(progForm, false)}` : `<div class="section-title" style="margin-top:0">Seu acesso</div><div class="card pad muted small">Perfil <b>${esc(OPS.operador?.perfilNome || '')}</b>: ${pode('pax') ? 'consulta os voos, faz o check-in dos passageiros e troca a cor da pulseira. Horário e PAX: pela edição rápida do Dashboard. Status e cadastro de voos ficam com a operação.' : 'consulta os voos e passageiros, sem alterar.'}</div>`}
           ${pode('config') ? `<div class="section-title">TV da sala de espera</div>
           <div class="card pad"><label class="f">Voos exibidos ao mesmo tempo</label>
             <div class="stepper"><input class="input" id="tvVoos" type="number" min="1" max="12" value="${OPS.config.tvVoos}"><button class="btn" id="saveTv">Salvar</button></div>
@@ -647,7 +692,7 @@
             <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" id="saveNota">Salvar nota</button>${OPS.config.notaTv ? '<button class="btn" id="delNota">Remover nota</button>' : ''}</div></div>` : ''}
         </div>
         <div><div class="section-title" style="margin-top:0">Voos programados · ${br(progDate)} <span>${list.length} voo${list.length === 1 ? '' : 's'} · ${list.reduce((a, v) => a + v.pax, 0)} PAX</span></div>
-          ${list.length ? `<div class="list">${list.map(v => `<div class="item" style="flex-wrap:wrap">
+          ${list.length ? `<div class="list">${list.map(v => progEdit === v.id && progEditForm ? `<div class="item item-edit" id="edit-${esc(v.id)}"><div class="edit-head"><span class="f-time">${esc(v.hora)}</span><b>Editando voo</b><span class="muted small">${esc(PRODUTOS[v.produto])}</span></div>${flightFormHtml(progEditForm, true)}</div>` : `<div class="item" style="flex-wrap:wrap">
               <span class="f-time">${v.hora}</span>
               <div class="grow"><div class="title" style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:${FITAS[v.pulseira]}"></span>${v.pulseira}</div>
                 <div class="meta">${v.pax} PAX · ${PRODUTOS[v.produto]} · ${v.tipo}${v.embarque ? ` · Embarque ${v.embarque}` : ''}</div></div>
@@ -687,26 +732,29 @@
     const oo = root.querySelector('#opOut'); if (oo) oo.onclick = logoutOp;
     root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { progDate = addDays(progDate, +b.dataset.nav); render(); });
     root.querySelector('#progDate').onchange = e => { if (e.target.value) { progDate = e.target.value; render(); } };
-    const form = root.querySelector('#flightForm');
     root.querySelectorAll('[data-pulseira]').forEach(s => s.onchange = () => acaoOps({ tipo: 'editar_voo', id: s.dataset.pulseira, mudancas: { pulseira: s.value } }, 'Pulseira atualizada'));
-    if (form) {
-    const sync = () => { progForm.hora = form.hora.value; progForm.pax = Math.max(0, +form.pax.value || 0); progForm.status = form.status.value; progForm.obs = form.obs.value; progForm.obsTv = form.obsTv.checked; progForm.embarque = form.embarque.value; };
-    form.querySelectorAll('[data-emb]').forEach(b => b.onclick = () => { sync(); const n = +b.dataset.emb;
-      if (n && !progForm.hora) return toast('Informe o horário do voo primeiro');
-      if (!n) progForm.embarque = ''; else { const [h, m] = progForm.hora.split(':').map(Number), t = (h * 60 + m - n + 1440) % 1440; progForm.embarque = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; }
-      render(); });
-    form.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sync(); progForm[b.dataset.k] = b.dataset.v; render(); });
-    form.querySelectorAll('[data-pax]').forEach(b => b.onclick = () => { sync(); progForm.pax = Math.max(0, progForm.pax + +b.dataset.pax); form.pax.value = progForm.pax; });
-    form.onsubmit = async e => {
-      e.preventDefault(); sync();
-      if (!progForm.hora) return toast('Informe o horário');
-      const r = progEdit
-        ? await acaoOps({ tipo: 'editar_voo', id: progEdit, mudancas: { ...progForm, pax: +progForm.pax } }, 'Voo atualizado')
-        : await acaoOps({ tipo: 'criar_voo', voo: { ...progForm, data: progDate, pax: +progForm.pax } }, 'Voo cadastrado');
-      if (r) { progEdit = null; progForm = emptyFlight(); render(); }
-    };
-    const ce = root.querySelector('#cancelEdit'); if (ce) ce.onclick = () => { progEdit = null; progForm = emptyFlight(); render(); };
-    }
+    root.querySelectorAll('form[data-ff]').forEach(form => {
+      const edit = form.dataset.ff === 'edit';
+      const F = () => (edit ? progEditForm : progForm);
+      const sync = () => { const f = F(); f.hora = form.hora.value; f.pax = Math.max(0, +form.pax.value || 0); f.status = form.status.value; f.obs = form.obs.value; f.obsTv = form.obsTv.checked; f.embarque = form.embarque.value; f.acionamento = form.acionamento.value; };
+      const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      form.querySelectorAll('[data-acion]').forEach(b => b.onclick = () => { sync(); F().acionamento = b.dataset.acion === 'agora' ? hm(new Date(agoraSrv())) : ''; render(); });
+      form.querySelectorAll('[data-emb]').forEach(b => b.onclick = () => { sync(); const f = F(), n = +b.dataset.emb;
+        if (n && !f.hora) return toast('Informe o horário do voo primeiro');
+        if (!n) f.embarque = ''; else { const [h, m] = f.hora.split(':').map(Number), t = (h * 60 + m - n + 1440) % 1440; f.embarque = `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; }
+        render(); });
+      form.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sync(); F()[b.dataset.k] = b.dataset.v; render(); });
+      form.querySelectorAll('[data-pax]').forEach(b => b.onclick = () => { sync(); const f = F(); f.pax = Math.max(0, f.pax + +b.dataset.pax); form.pax.value = f.pax; });
+      form.onsubmit = async e => {
+        e.preventDefault(); sync(); const f = F();
+        if (!f.hora) return toast('Informe o horário');
+        const r = edit
+          ? await acaoOps({ tipo: 'editar_voo', id: progEdit, mudancas: { ...f, pax: +f.pax } }, 'Voo atualizado')
+          : await acaoOps({ tipo: 'criar_voo', voo: { ...f, data: progDate, pax: +f.pax } }, 'Voo cadastrado');
+        if (r) { if (edit) { progEdit = null; progEditForm = null; } else progForm = emptyFlight(); render(); }
+      };
+      const ce = form.querySelector('[data-cancel]'); if (ce) ce.onclick = () => { progEdit = null; progEditForm = null; render(); };
+    });
     const st = root.querySelector('#saveTv'); if (st) st.onclick = () => acaoOps({ tipo: 'config', tvVoos: +root.querySelector('#tvVoos').value }, 'Configuração da TV salva');
     const nt = root.querySelector('#notaTv'); if (nt) nt.oninput = () => { notaRascunho = nt.value; };
     const salvaNota = async txt => { const r = await acaoOps({ tipo: 'config', notaTv: txt }, txt.trim() ? 'Nota de rodapé publicada na TV' : 'Nota de rodapé removida da TV'); if (r) { notaRascunho = null; render(); } };
@@ -717,8 +765,9 @@
       acaoOps({ tipo: 'editar_voo', id: v.id, mudancas: { obsTv: !v.obsTv } }, v.obsTv ? 'Observação escondida da TV' : 'Observação aparecendo no Painel de Status'); });
     root.querySelectorAll('[data-paxopen]').forEach(b => b.onclick = () => { progOpen = progOpen === b.dataset.paxopen ? null : b.dataset.paxopen; render(); });
     root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
-      const v = OPS.voos.find(x => x.id === b.dataset.edit); progEdit = v.id;
-      progForm = { hora: v.hora, pax: v.pax, pulseira: v.pulseira, produto: v.produto, tipo: v.tipo, status: v.status, obs: v.obs || '', obsTv: !!v.obsTv, embarque: v.embarque || '' }; render(); window.scrollTo(0, 0);
+      const v = OPS.voos.find(x => x.id === b.dataset.edit); progEdit = v.id; progOpen = null;
+      progEditForm = { hora: v.hora, pax: v.pax, pulseira: v.pulseira, produto: v.produto, tipo: v.tipo, status: v.status, obs: v.obs || '', obsTv: !!v.obsTv, embarque: v.embarque || '', acionamento: v.acionamento || '' }; render();
+      const card = document.getElementById('edit-' + v.id); if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
       const v = OPS.voos.find(x => x.id === b.dataset.del);
@@ -887,7 +936,7 @@
     return head + (escTab === 'op' ? escalaMensal() : escalaDiaria());
   }
   function escalaMensal() {
-    const ops = bySetor('operacao');
+    const ops = bySetor('operacao', `${escMonth}-01`);
     if (!escPerson || !ops.find(p => p.id === escPerson)) escPerson = ops[0]?.id;
     const k = escMonth, n = daysInMonth(k), first = parse(`${k}-01`).getDay(), td = today();
     const cells = [];
@@ -900,7 +949,7 @@
       if (defined.length && !working) conflicts.push(s);
       let inner = '';
       if (escMode === 'full') {
-        inner = defined.map(p => { const e = day[p.id]; return `<div class="chip ${e.s} ${e.obs ? 'obs' : ''}" title="${esc(e.obs)}">${esc(p.name)}${e.s === 'V' ? ' · Férias' : e.s === 'M' ? ' · Disp. méd.' : ''}</div>`; }).join('');
+        inner = defined.map(p => { const e = day[p.id]; return `<div class="chip ${e.s} ${e.obs ? 'obs' : ''}" title="${esc(e.obs)}">${esc(p.name)}${e.s === 'V' ? ' · Férias' : e.s === 'M' ? ' · Disp. méd.' : e.s === 'A' ? ' · Ausente' : ''}</div>`; }).join('');
         if (defined.length) inner += `<div class="count ${working ? '' : 'warn'}">${working ? `${working} trabalhando` : '⚠ ninguém trabalhando'}</div>`;
       } else {
         const e = day[escPerson];
@@ -910,9 +959,9 @@
     }
     while (cells.length % 7) cells.push('<div class="day out"></div>');
     const resumo = ops.map(p => {
-      const c = { T: 0, F: 0, V: 0, M: 0 };
+      const c = { T: 0, F: 0, V: 0, M: 0, A: 0 };
       for (let d = 1; d <= n; d++) { const e = DB.escalaOp[`${k}-${pad(d)}`]?.[p.id]; if (e) c[e.s]++; }
-      return `<tr><td>${esc(p.name)}</td><td>${c.T}</td><td>${c.F}</td><td>${c.V}</td><td>${c.M}</td></tr>`;
+      return `<tr><td>${esc(p.name)}</td><td>${c.T}</td><td>${c.F}</td><td>${c.V}</td><td>${c.M}</td><td>${c.A}</td></tr>`;
     }).join('');
     return `<div class="cal-bar"><div class="month-nav"><button class="icon-btn ghost" data-m="-1">${icon('left')}</button><b>${monthLabel(k)}</b><button class="icon-btn ghost" data-m="1">${icon('right')}</button></div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -920,16 +969,16 @@
           <div class="toggle"><button data-mode="full" class="${escMode === 'full' ? 'on' : ''}">Escala completa</button><button data-mode="ind" class="${escMode === 'ind' ? 'on' : ''}">Individual</button></div>
           <button class="btn" id="copyPrev">${icon('copyplus')} Copiar mês anterior</button></div></div>
       <div class="cal">${['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'].map(d => `<div class="dow">${d}</div>`).join('')}${cells.join('')}</div>
-      <div class="legend"><span><i class="lg-T"></i>Trabalho</span><span><i class="lg-F"></i>Folga</span><span><i class="lg-V"></i>Férias</span><span><i class="lg-M"></i>Dispensa médica</span><span>✎ Observação</span><span>⚠ Conflito</span></div>
+      <div class="legend"><span><i class="lg-T"></i>Trabalho</span><span><i class="lg-F"></i>Folga</span><span><i class="lg-V"></i>Férias</span><span><i class="lg-M"></i>Dispensa médica</span><span><i class="lg-A"></i>Ausente</span><span>✎ Observação</span><span>⚠ Conflito</span></div>
       <div class="grid g2" style="gap:32px">
-        <div><div class="section-title" style="margin-top:0">Resumo do mês</div><div class="card"><table class="tbl"><thead><tr><th>Funcionário</th><th>Trabalho</th><th>Folgas</th><th>Férias</th><th>Disp. méd.</th></tr></thead><tbody>${resumo || '<tr><td colspan="5" class="muted">Ninguém no setor Operação.</td></tr>'}</tbody></table></div></div>
+        <div><div class="section-title" style="margin-top:0">Resumo do mês</div><div class="card"><table class="tbl"><thead><tr><th>Funcionário</th><th>Trabalho</th><th>Folgas</th><th>Férias</th><th>Disp. méd.</th><th>Ausente</th></tr></thead><tbody>${resumo || '<tr><td colspan="5" class="muted">Ninguém no setor Operação.</td></tr>'}</tbody></table></div></div>
         <div><div class="section-title" style="margin-top:0">Conflitos (${conflicts.length})</div>
           ${conflicts.length ? `<div class="list">${conflicts.map(s => `<div class="item"><div class="grow">${longDate(s)}</div><span class="muted small">Ninguém da Operação trabalhando</span></div>`).join('')}</div>` : '<div class="empty">Nenhum conflito de escala neste mês.</div>'}</div>
       </div>`;
   }
   function opDayModal(s) {
-    const ops = bySetor('operacao'); const day = DB.escalaOp[s] || {};
-    const opts = [['', 'Não escalado'], ['T', 'Trabalho'], ['F', 'Folga'], ['V', 'Férias'], ['M', 'Disp. médica']];
+    const ops = bySetor('operacao', s); const day = DB.escalaOp[s] || {};
+    const opts = [['', 'Não escalado'], ['T', 'Trabalho'], ['F', 'Folga'], ['V', 'Férias'], ['M', 'Disp. médica'], ['A', 'Ausente']];
     modal(`Escala · ${longDate(s)}`, 'Operação — defina a situação de cada funcionário neste dia.', `<form id="opForm">
         ${ops.map(p => `<div class="person-card" data-p="${p.id}"><div class="ph">${esc(p.name)}</div>
           <div class="seg5">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${(day[p.id]?.s || '') === v ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -950,9 +999,9 @@
   }
   function escalaDiaria() {
     const s = escDate;
-    const opts = [['N', 'Não informado'], ['T', 'Trabalho'], ['F', 'Folga'], ['V', 'Férias'], ['M', 'Dispensa médica']];
+    const opts = [['N', 'Não informado'], ['T', 'Trabalho'], ['F', 'Folga'], ['V', 'Férias'], ['M', 'Dispensa médica'], ['A', 'Ausente']];
     const secs = SETOR_ORDER.filter(x => x !== 'operacao').map(sec => {
-      const ps = bySetor(sec); if (!ps.length) return '';
+      const ps = bySetor(sec, s); if (!ps.length) return '';
       return `<div class="card" style="margin-bottom:16px"><div class="sector-head">${SETORES[sec]}</div>${ps.map(p => {
         const e = dailyStatus(p.id, s); const st = e?.s || 'N';
         return `<div class="person-card"><div class="ph">${esc(p.name)}<span class="muted small">${st === 'N' ? 'Não informado' : ESC[st]}</span></div>
@@ -973,16 +1022,18 @@
   function teamModal() {
     const body = () => `<div class="card" id="teamList">${DB.team.map(p => `<div class="team-row" data-id="${p.id}"><span class="nm">${esc(p.name)}</span>
         <select class="input" data-setor>${SETOR_ORDER.map(s => `<option value="${s}" ${p.setor === s ? 'selected' : ''}>${SETORES[s]}</option>`).join('')}</select>
+        <label class="team-ate" title="Último dia na equipe: a partir do dia seguinte some da escala e das câmeras (o histórico continua)"><span>Último dia</span><input type="date" class="input" data-ate value="${esc(p.ate || '')}"></label>
         <button class="icon-btn ghost" data-ren aria-label="Renomear">${icon('pencil')}</button><button class="icon-btn ghost" data-rm aria-label="Remover">${icon('trash')}</button></div>`).join('')}</div>
       <form id="addP" class="row2" style="margin-top:16px;margin-bottom:10px"><input class="input" name="nm" placeholder="Nome do novo funcionário" required><select class="input" name="setor">${SETOR_ORDER.map(s => `<option value="${s}" ${s === 'operacao' ? 'selected' : ''}>${SETORES[s]}</option>`).join('')}</select></form>
       <button class="btn primary" form="addP">Adicionar</button>`;
-    modal('Equipe', 'Adicione, edite ou remova funcionários e defina o setor de cada um. Operação usa a escala mensal; os demais setores, a escala diária.', '<div id="teamBody"></div>', m => {
+    modal('Equipe', 'Adicione, edite ou remova funcionários e defina o setor de cada um. Operação usa a escala mensal; os demais setores, a escala diária. "Último dia": quem vai sair continua no histórico, mas some da escala e das câmeras depois dessa data.', '<div id="teamBody"></div>', m => {
       const salvaEquipe = () => { save(); draw(); escalaSrv({ tipo: 'equipe_salvar', team: DB.team }); };
       const draw = () => {
         m.querySelector('#teamBody').innerHTML = body();
         m.querySelectorAll('.team-row').forEach(row => {
           const P = () => person(row.dataset.id);
           row.querySelector('[data-setor]').onchange = e => { const p = P(); if (!p) return; p.setor = e.target.value; salvaEquipe(); };
+          row.querySelector('[data-ate]').onchange = e => { const p = P(); if (!p) return; if (e.target.value) p.ate = e.target.value; else delete p.ate; salvaEquipe(); };
           row.querySelector('[data-ren]').onclick = () => { const p = P(); if (!p) return; const n = prompt('Nome do funcionário:', p.name); if (n && n.trim()) { p.name = n.trim(); salvaEquipe(); } };
           row.querySelector('[data-rm]').onclick = () => { const p = P(); if (!p) return; if (confirm(`Remover ${p.name} da equipe?`)) { DB.team = DB.team.filter(t => t.id !== p.id); salvaEquipe(); } };
         });
@@ -1079,8 +1130,9 @@
         : `<div class="empty">Nenhuma venda registrada no ciclo ${cycleLabel(k)}.</div>`}`;
   }
   function saleModal(id) {
-    const v = vendas().find(x => x.id === id) || { date: today() >= camCycle.start && today() <= camCycle.end ? today() : camCycle.start, modelo: 'GoPro', vendedor: comissaoLista()[0]?.id, qtd: 1, valor: 0 };
-    const vendedores = comissaoLista().some(p => p.id === v.vendedor) || !v.vendedor ? comissaoLista() : [...comissaoLista(), { id: v.vendedor, nome: vname(v.vendedor) }];
+    const v = vendas().find(x => x.id === id) || { date: today() >= camCycle.start && today() <= camCycle.end ? today() : camCycle.start, modelo: 'GoPro', vendedor: comissaoDoCiclo(camCycle)[0]?.id, qtd: 1, valor: 0 };
+    const ativos = comissaoLista().filter(p => ativoEm(pessoaDaComissao(p), v.date));
+    const vendedores = ativos.some(p => p.id === v.vendedor) || !v.vendedor ? ativos : [...ativos, { id: v.vendedor, nome: vname(v.vendedor) }];
     modal(id ? 'Editar venda' : 'Registrar venda', 'Informe o valor total efetivamente vendido.', `<form id="saleForm">
         <div class="row2"><div><label class="f">Data da venda</label><input class="input" type="date" name="date" value="${v.date}" required></div>
           <div><label class="f">Modelo da câmera</label><select class="input" name="modelo">${Object.entries(MODELOS).map(([k, l]) => `<option value="${k}" ${v.modelo === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
@@ -1335,6 +1387,7 @@
     bind && bind(app);
     if (r !== 'painel') bindSidebar(app);
     bindUserMenu();
+    tickVoosNoAr();
     window.scrollTo(0, y);
   }
   let lastRoute = null;
@@ -1348,6 +1401,7 @@
     setInterval(() => {
       const n = new Date(), t = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
       document.querySelectorAll('[data-clock]').forEach(el => el.textContent = t);
+      tickVoosNoAr();
       if (t !== lastMin) { if (lastMin && (route() === 'painel' || route() === '') && !document.querySelector('.overlay') && !(document.activeElement && document.activeElement.matches('input,select,textarea'))) render(); lastMin = t; }
     }, 1000);
     lastRoute = route();
