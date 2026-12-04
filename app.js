@@ -188,9 +188,10 @@
         <div class="field"><label class="f">Nome</label><input class="input" name="nome" autocomplete="username" required></div>
         <div class="field"><label class="f">PIN ou senha</label><input class="input" name="pin" type="password" autocomplete="current-password" required></div>
         <p class="small" id="opErr" style="color:var(--red);min-height:16px;margin:0"></p>
-        <div class="actions"><button type="button" class="btn" data-x>Cancelar</button><button class="btn primary">Entrar</button></div></form>`,
+        <div class="actions"><button type="button" class="linkbtn small" data-esqueci>Esqueci minha senha</button><button type="button" class="btn" data-x>Cancelar</button><button class="btn primary">Entrar</button></div></form>`,
     (m, close) => {
       const f = m.querySelector('#opLogin'); f.nome.focus();
+      m.querySelector('[data-esqueci]').onclick = () => { const nome = f.nome.value; close(); esqueciSenha(async d => { OPS.operador = d.operador; await loadOps(OPS.date || today(), true); render(); then && then(); }, nome); };
       f.onsubmit = async e => {
         e.preventDefault();
         try {
@@ -203,6 +204,33 @@
     });
   }
   function logoutOp() { sairConta(); }
+  // "Esqueci minha senha": login + chave de recuperação (guardada pelo administrador do site) + nova senha.
+  // Deu certo: a pessoa já entra; depois(d) faz o mesmo que um login normal.
+  function esqueciSenha(depois, nomeInicial) {
+    modal('Esqueci minha senha', 'Informe seu login, a chave de recuperação e a nova senha. A chave de recuperação fica com o administrador do sistema. Se não tiver a chave, peça a um administrador para criar uma nova senha para você em Usuários.', `<form id="esqForm">
+        <div class="field"><label class="f">Login</label><input class="input" name="nome" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(nomeInicial || '')}"></div>
+        <div class="field"><label class="f">Chave de recuperação</label><input class="input" name="chave" type="password" autocomplete="off" spellcheck="false" required></div>
+        <div class="field"><label class="f">Nova senha</label><input class="input" name="novo" type="password" minlength="4" maxlength="32" placeholder="4 a 32 caracteres" autocomplete="new-password" required></div>
+        <div class="field"><label class="f">Confirmar nova senha</label><input class="input" name="novo2" type="password" autocomplete="new-password" required></div>
+        <p class="small muted" style="margin:0 0 6px">Dica: salve a nova senha no gerenciador de senhas (LastPass) antes de confirmar.</p>
+        <p class="small" id="esqErr" style="color:var(--red);min-height:16px;margin:0"></p>
+        <div class="actions"><button type="button" class="btn" data-x>Cancelar</button><button class="btn primary">Salvar e entrar</button></div></form>`,
+    (m, close) => {
+      const f = m.querySelector('#esqForm'); (f.nome.value ? f.chave : f.nome).focus();
+      f.onsubmit = async e => {
+        e.preventDefault();
+        const err = m.querySelector('#esqErr'), btn = f.querySelector('button.primary');
+        if (f.novo.value !== f.novo2.value) { err.textContent = 'As senhas não conferem.'; return; }
+        btn.disabled = true; err.textContent = '';
+        try {
+          const d = await api('/recuperar-senha', { method: 'POST', body: JSON.stringify({ nome: f.nome.value.trim(), chave: f.chave.value, novo: f.novo.value }) });
+          try { localStorage.setItem(TOKEN_KEY, d.token); } catch (x) { /* */ }
+          close(); toast('Senha alterada. Bem-vindo de volta!');
+          await depois(d);
+        } catch (x) { err.textContent = x.message; btn.disabled = false; }
+      };
+    });
+  }
   const vooMin = v => PROD_MIN[v.produto] || 30;
 
   // ---------- Estado ----------
@@ -738,7 +766,10 @@
       const F = () => (edit ? progEditForm : progForm);
       const sync = () => { const f = F(); f.hora = form.hora.value; f.pax = Math.max(0, +form.pax.value || 0); f.status = form.status.value; f.obs = form.obs.value; f.obsTv = form.obsTv.checked; f.embarque = form.embarque.value; f.acionamento = form.acionamento.value; };
       const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-      form.querySelectorAll('[data-acion]').forEach(b => b.onclick = () => { sync(); F().acionamento = b.dataset.acion === 'agora' ? hm(new Date(agoraSrv())) : ''; render(); });
+      // acionamento informado: o voo passa a VOANDO (o servidor faz o mesmo ao salvar)
+      const voando = f => { if (f.acionamento && ['A CONFIRMAR', 'CONFIRMADO', 'ATRASADO', 'EMBARCANDO'].includes(f.status)) f.status = 'VOANDO'; };
+      form.querySelectorAll('[data-acion]').forEach(b => b.onclick = () => { sync(); F().acionamento = b.dataset.acion === 'agora' ? hm(new Date(agoraSrv())) : ''; voando(F()); render(); });
+      form.acionamento.onchange = () => { sync(); voando(F()); form.status.value = F().status; };
       form.querySelectorAll('[data-emb]').forEach(b => b.onclick = () => { sync(); const f = F(), n = +b.dataset.emb;
         if (n && !f.hora) return toast('Informe o horário do voo primeiro');
         if (!n) f.embarque = ''; else { const [h, m] = f.hora.split(':').map(Number), t = (h * 60 + m - n + 1440) % 1440; f.embarque = `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; }
@@ -1239,6 +1270,7 @@
           <div class="field"><label class="f" for="lgPin">PIN ou senha</label><input id="lgPin" class="input" name="pin" type="password" autocomplete="current-password" required></div>
           <p id="lgErr" class="small" style="color:var(--red);min-height:16px;margin:0 0 8px"></p>
           <button class="btn primary" style="width:100%;justify-content:center">Entrar</button>
+          <p style="text-align:center;margin:12px 0 0"><button type="button" class="linkbtn small" data-esqueci>Esqueci minha senha</button></p>
         </form>
         ${OPS.erro ? `<p class="small" style="color:var(--red);margin:12px 0 0">Sem conexão com o servidor: ${esc(OPS.erro)}</p>` : ''}</div>`;
     }
@@ -1288,6 +1320,7 @@
   }
   function bindOperadores(root) {
     const lg = root.querySelector('#opPageLogin');
+    if (lg) lg.querySelector('[data-esqueci]').onclick = () => esqueciSenha(async d => { OPS.operador = d.operador; OPERS = null; render(); }, lg.nome.value);
     if (lg) lg.onsubmit = async e => {
       e.preventDefault();
       try {
@@ -1441,8 +1474,10 @@
           <div class="field"><label class="f" for="login">Login</label><input id="login" class="input" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></div>
           <div class="field"><label class="f" for="senha">Senha</label><input id="senha" class="input" name="senha" type="password" autocomplete="current-password" required></div>
           <p id="lockErr" class="small" style="color:var(--red);min-height:18px;margin:0 0 8px"></p>
-          <button class="btn primary" style="width:100%;justify-content:center">Entrar</button></form></main>`;
+          <button class="btn primary" style="width:100%;justify-content:center">Entrar</button>
+          <p style="text-align:center;margin:12px 0 0"><button type="button" class="linkbtn small" data-esqueci>Esqueci minha senha</button></p></form></main>`;
     const f = document.getElementById('lockForm');
+    f.querySelector('[data-esqueci]').onclick = () => esqueciSenha(async d => { OPS.operador = d.operador; await prepararDados(); start(); }, f.login.value.trim());
     f.onsubmit = async e => {
       e.preventDefault();
       const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Verificando...';

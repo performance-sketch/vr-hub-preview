@@ -277,7 +277,6 @@ var navSeq=0;
 function J(o,s){return Promise.resolve(new Response(JSON.stringify(o),{status:s||200,headers:{'Content-Type':'application/json'}}))}
 window.fetch=function(u,o){u=String(u);var c={};try{c=JSON.parse((o&&o.body)||'{}')}catch(e){}
 if(u.indexOf('/api/sessao')===0||u.indexOf('/api/login')===0||u.indexOf('/api/logout')===0)return J({ok:true});
-if(u.indexOf('/api/translate')===0){var q=[].concat(c.q||[]);return J({data:{translations:q.map(function(t){return{translatedText:t}})}})}
 if(u.indexOf('/api/tts')===0){var nav=function(){/* voz do navegador: NÃO fala aqui; a Central toca na ordem, depois do gongo */try{var s=new SpeechSynthesisUtterance(c.texto||'');s.lang=String(c.voz||'pt-BR').slice(0,5);s.rate=c.velocidade||1;var k='NAV:'+(++navSeq);(window.__vrNav=window.__vrNav||{})[k]=s;return J({audioContent:k})}catch(e){}return J({audioContent:SIL})};
  if(window.vrTTS)return window.vrTTS(c).then(function(a){return J({audioContent:a})},function(e){if(window.vrTTSerro)window.vrTTSerro(e);return nav()});return nav()}
 return of.apply(this,arguments)};

@@ -7,30 +7,45 @@ html,body{width:1080px;height:1920px;overflow:hidden}
 body{background:radial-gradient(1200px 1000px at 50% 0%,#1c1c20 0%,#0e0e10 60%);color:#f5f5f7}
 header{height:250px;padding:56px 64px 0;display:flex;justify-content:space-between;align-items:flex-start}
 .placa-logo{background:transparent;padding:0}.placa-logo img{height:56px;filter:brightness(0) invert(1)}
-.tit{font-size:30px;font-weight:600;letter-spacing:.24em;color:#86868b;margin-top:26px}
-.tit b{display:block;font-size:68px;letter-spacing:.02em;color:#f5f5f7;font-weight:700;margin-top:6px}
+.tit{font-size:30px;font-weight:400;letter-spacing:.24em;color:#86868b;margin-top:26px}
+.tit b{display:block;font-size:68px;letter-spacing:.01em;color:#f5f5f7;font-weight:700;margin-top:6px}
 .dir{text-align:right}
 .relogio{font-size:96px;font-weight:300;font-variant-numeric:tabular-nums;line-height:1}
-.idi{margin-top:16px;font-size:22px;font-weight:600;letter-spacing:.14em;color:#6e6e73}.idi b{background:rgba(245,196,0,.16);color:#f5c400;padding:4px 12px;border-radius:999px}
-.cab{display:grid;grid-template-columns:230px 1fr 250px;padding:0 64px;height:64px;align-items:center;font-size:20px;font-weight:600;letter-spacing:.18em;color:#6e6e73;border-bottom:1px solid rgba(255,255,255,.08);margin-top:20px}
+.idi{margin-top:16px;font-size:22px;font-weight:400;letter-spacing:.14em;color:#6e6e73}.idi b{font-weight:400;background:rgba(245,196,0,.16);color:#f5c400;padding:4px 12px;border-radius:999px}
+.cab{display:grid;grid-template-columns:210px 1fr auto;column-gap:20px;padding:0 56px;height:64px;align-items:center;font-size:22px;font-weight:400;letter-spacing:.18em;color:#8e8e93;border-bottom:1px solid rgba(255,255,255,.08);margin-top:20px}
 .cab span:last-child{text-align:right}
-#lista{position:absolute;top:334px;left:0;right:0;bottom:150px;padding:18px 40px 0;display:flex;flex-direction:column;gap:16px}
-.voo{flex:1;max-height:270px;min-height:0;display:grid;grid-template-columns:230px 1fr 250px;align-items:center;padding:0 24px;border-radius:28px;background:rgba(255,255,255,.045);position:relative;transition:background .4s,transform .4s;animation:entra .5s ease both}
-.voo .hora{font-size:92px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
-.voo.compacto .hora{font-size:64px}
-.voo .prod{font-size:44px;font-weight:600;line-height:1.1}
-.voo.compacto .prod{font-size:32px}
-.voo .meta{display:flex;align-items:center;gap:18px;margin-top:12px;font-size:28px;color:#a1a1a6;font-weight:500;white-space:nowrap}
-.voo.compacto .meta{font-size:22px;margin-top:6px}
-.voo .meta .bl{width:62px;height:36px;border-radius:10px;display:inline-block;flex:none}
-.voo.compacto .meta .bl{width:46px;height:26px}
-.voo .meta:has(.emb){flex-wrap:wrap;row-gap:10px}
-.voo .meta .emb{white-space:nowrap;margin-left:6px;padding:6px 18px;border-radius:999px;background:rgba(255,255,255,.08);color:#f5f5f7;font-weight:600}
-.voo .meta .emb b{font-variant-numeric:tabular-nums}
-.claro .voo .meta .emb{background:rgba(0,0,0,.06);color:#1d1d1f}
+/* cards compactos (altura pelo conteúdo, sem esticar) e texto grande para leitura à distância; só horário e produto em negrito */
+#lista{position:absolute;top:334px;left:0;right:0;bottom:150px;padding:16px 32px 0;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.voo{flex:none;min-height:0;display:grid;grid-template-columns:220px 1fr auto;column-gap:20px;align-items:center;padding:16px 24px;border-radius:24px;background:rgba(255,255,255,.06);position:relative;transition:background .4s,transform .4s;animation:entra .5s ease both}
+.voo.compacto{grid-template-columns:210px 1fr auto;padding:8px 22px;border-radius:20px}
+/* produto ao lado do status; pulseira + embarque (e observação) usam a largura toda embaixo */
+.voo{row-gap:4px}.voo.compacto{row-gap:2px}
+#lista:has(.compacto){gap:10px}
+.voo>div:nth-child(2){display:contents}
+.voo .hora{grid-column:1;grid-row:1/4}
+.voo .prod{grid-column:2;grid-row:1;align-self:center}
+.voo .st{grid-column:3;grid-row:1/3;align-self:center}
+.voo .meta{grid-column:2;grid-row:2}
+.voo .obs{grid-column:2/4;grid-row:3}
+.voo .hora{font-size:86px;font-weight:300;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1}
+.voo.compacto .hora{font-size:82px}
+.voo .prod{font-size:48px;font-weight:700;line-height:1.05}
+.voo.compacto .prod{font-size:44px;line-height:1.02}
+.voo .meta{display:flex;align-items:center;gap:12px;margin-top:8px;font-size:34px;color:#a1a1a6;font-weight:400;white-space:nowrap}
+.voo.compacto .meta{font-size:32px;margin-top:2px}
+.voo .meta .bl{width:56px;height:34px;border-radius:10px;display:inline-block;flex:none}
+.voo.compacto .meta .bl{width:52px;height:30px}
+.voo .meta:has(.emb){flex-wrap:wrap;row-gap:8px}
+.voo .meta .emb{flex:none;white-space:nowrap;margin-left:6px;padding:4px 18px;border-radius:999px;background:rgba(255,255,255,.12);color:#f5f5f7;font-size:28px;font-weight:400;line-height:1.15}
+.voo.compacto .meta .emb{font-size:26px;padding:2px 16px;margin:0 0 0 4px}
+.voo .meta .emb b{font-variant-numeric:tabular-nums;font-weight:400}
+.claro .voo .meta .emb{background:rgba(0,0,0,.07);color:#1d1d1f}
 .voo .cod{font-variant-numeric:tabular-nums;color:#d8d4d0}
-.st{justify-self:end;font-size:30px;font-weight:700;letter-spacing:.06em;padding:14px 26px;border-radius:999px;background:rgba(255,255,255,.06);text-align:center;min-width:230px}
-.voo.compacto .st{font-size:22px;padding:10px 18px;min-width:190px}
+/* status: pílula com contorno e ponto na cor do status (--c) */
+.st{justify-self:end;display:inline-flex;align-items:center;gap:12px;font-size:27px;font-weight:600;letter-spacing:.04em;padding:10px 20px;border-radius:999px;white-space:nowrap;color:color-mix(in srgb,var(--c) 72%,#fff);background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 55%,transparent)}
+.st::before{content:'';width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
+.voo.compacto .st{font-size:26px;padding:8px 18px;gap:10px}
+.claro .st{color:color-mix(in srgb,var(--c) 85%,#000);background:color-mix(in srgb,var(--c) 12%,#fff)}
 .voo.cancel .hora,.voo.cancel .prod{text-decoration:line-through;opacity:.55}
 .voo.destaque{background:rgba(245,196,0,.18);box-shadow:0 0 0 4px #f5c400 inset;animation:pulsa 1s ease-in-out infinite}
 @keyframes pulsa{50%{background:rgba(245,196,0,.32)}}
@@ -69,8 +84,8 @@ body.pisca-pulseira::after{display:none} /* durante o piscar da pulseira, sem a 
 @keyframes piscaCartao{to{filter:brightness(1.18)}}
 .amostra{color:#f5f5f7}
 /* observação do voo (Programação → "Mostrar no Painel de Status") */
-.voo .obs{margin-top:12px;font-size:44px;line-height:1.2;font-weight:600;color:#f5c400;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.voo.compacto .obs{font-size:32px;line-height:1.2;margin-top:6px;-webkit-line-clamp:2}
+.voo .obs{margin-top:8px;font-size:42px;line-height:1.2;font-weight:400;color:#f5c400;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.voo.compacto .obs{font-size:34px;line-height:1.15;margin-top:4px;-webkit-line-clamp:1}
 .claro .voo .obs{color:#8a6d00}
 /* troca de idioma suave: o texto some (fade), troca e volta; os cards não piscam */
 #tit,.cab,#rod,#notaTxt,#lista .prod,#lista .st,#lista .meta,#alerta>div{transition:opacity .5s ease}
@@ -83,7 +98,7 @@ body.claro{background:radial-gradient(1200px 1000px at 50% 0%,#ffffff 0%,#eceef2
 .claro .idi{color:#86868b}.claro .idi b{background:rgba(245,196,0,.28);color:#7a5f00}
 .claro .cab{color:#86868b;border-bottom-color:rgba(0,0,0,.08)}
 .claro .voo{background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.06)}
-.claro .voo .meta{color:#6e6e73}.claro .voo .cod{color:#3a3a3c}
+.claro .voo .meta{color:#2c2c2e}.claro .voo .cod{color:#3a3a3c}
 .claro .voo .meta .bl,.claro .rodape .bls i{box-shadow:inset 0 0 0 2px rgba(0,0,0,.14)}
 /* .claro .st: cores sólidas padronizadas (3.5), sem filtro */
 .claro .voo.destaque{background:rgba(245,196,0,.22)}
@@ -178,7 +193,7 @@ function obsIdioma(txt){
 function proximos(){return OPS.voos.filter(v=>OPS_STATUS_TV.includes(v.status)).sort((a,b)=>a.hora.localeCompare(b.hora))}
 function render(){
  const t=TX[lang],n=Math.max(1,Math.min(12,+param('voos')||OPS.config.tvVoos||6));
- document.getElementById('tit').innerHTML=`<b>${t.sub}</b>`; // sem o rótulo PARTIDAS/DEPARTURES/SALIDAS
+ document.getElementById('tit').innerHTML=`${t.tit}<b>${t.sub}</b>`;
  ['hH','hV','hS'].forEach((id,i)=>document.getElementById(id).textContent=t.h[i]);
  document.getElementById('idi').innerHTML=IDIOMAS.map(l=>l===lang?`<b>${l.toUpperCase()}</b>`:l.toUpperCase()).join(' · ');
  document.getElementById('rod').textContent=t.rod;
@@ -196,7 +211,7 @@ function render(){
    <div class="hora">${v.hora}</div>
    <div><div class="prod">${PROD[lang][v.produto]||v.produtoNome}${v.tipo==='PRIVADO'?' · '+({pt:'Privativo',en:'Private',es:'Privado'})[lang]:''}</div>
      <div class="meta"><span class="bl" style="background:${OPS_PULSEIRAS[v.pulseira]};${v.pulseira==='PRETA'?'box-shadow:0 0 0 2px rgba(255,255,255,.35)':''}"></span><span>${t.cor[v.pulseira]}</span>${v.embarque?`<span class="emb">${BOARD_TXT[lang]} <b>${opsEsc(v.embarque)}</b></span>`:''}</div>${v.obsTv&&v.obs?`<div class="obs">${opsEsc(obsIdioma(v.obs))}</div>`:''}</div>
-   ${OPS_STATUS_TV.includes(v.status)?`<div class="st" style="color:${OPS_TXT_STATUS[v.status]};background:${OPS_COR_STATUS[v.status]}">${t.st[v.status]}</div>`:'<div></div>'}</div>`).join('');
+   ${OPS_STATUS_TV.includes(v.status)?`<div class="st" style="--c:${OPS_COR_STATUS[v.status]}">${t.st[v.status]}</div>`:'<div></div>'}</div>`).join('');
 }
 
 // anúncios: cada aviso novo pisca a tela e destaca o voo por 5 s, depois volta ao normal

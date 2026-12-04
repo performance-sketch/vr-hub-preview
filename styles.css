@@ -599,3 +599,7 @@ body.tv .tv-main { min-height: calc(100vh - 64px); align-items: start; }
 .item-edit .edit-head b { font-size: 15px; }
 .item-edit .edit-head .muted { margin-left: auto; }
 .flight-form-edit .field:first-of-type { margin-top: 4px; }
+/* link discreto ("Esqueci minha senha") */
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--muted-fg); text-decoration: underline; cursor: pointer; }
+.linkbtn:hover { color: inherit; }
+.modal .actions .linkbtn { margin-right: auto; align-self: center; }
