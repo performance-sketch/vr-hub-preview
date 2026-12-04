@@ -206,12 +206,16 @@
   function logoutOp() { sairConta(); }
   // endereço desta tela, que vai nos links dos e-mails (convite e nova senha)
   const baseApp = () => location.origin + location.pathname;
+  // só e-mails da empresa (o servidor também confere)
+  const DOMINIO_EMAIL = 'verticalrio.com';
+  const emailDaEmpresa = e => { const v = String(e || '').trim().toLowerCase(); return /^[^\s@]+@[^\s@]+$/.test(v) && v.endsWith('@' + DOMINIO_EMAIL); };
+  const MSG_DOMINIO = `Só e-mails @${DOMINIO_EMAIL} são aceitos (ex.: usuario@${DOMINIO_EMAIL}).`;
   // "Esqueci minha senha": a pessoa informa o e-mail e recebe um link (30 min, uso único) para criar uma nova senha.
   // Sem e-mail configurado no servidor (ou sem acesso ao e-mail), dá para usar a chave de recuperação.
   function esqueciSenha(depois, nomeInicial) {
     const email = /@/.test(nomeInicial || '') ? nomeInicial : '';
-    modal('Esqueci minha senha', 'Informe o e-mail cadastrado. Vamos enviar um link para você criar uma nova senha. O link vale 30 minutos e só pode ser usado uma vez.', `<form id="esqMail">
-        <div class="field"><label class="f">E-mail</label><input class="input" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value="${esc(email)}"></div>
+    modal('Esqueci minha senha', 'Informe o seu e-mail @verticalrio.com cadastrado. Vamos enviar um link para você criar uma nova senha. O link vale 30 minutos e só pode ser usado uma vez.', `<form id="esqMail">
+        <div class="field"><label class="f">E-mail</label><input class="input" name="email" type="email" placeholder="usuario@verticalrio.com" autocomplete="email" autocapitalize="none" spellcheck="false" required value="${esc(email)}"></div>
         <p class="small" id="esqMsg" style="min-height:16px;margin:0"></p>
         <div class="actions"><button type="button" class="linkbtn small" data-chave>Tenho a chave de recuperação</button><button type="button" class="btn" data-x>Fechar</button><button class="btn primary">Enviar link</button></div></form>`,
     (m, close) => {
@@ -219,6 +223,7 @@
       m.querySelector('[data-chave]').onclick = () => { close(); esqueciChave(depois, nomeInicial); };
       f.onsubmit = async e => {
         e.preventDefault();
+        if (!emailDaEmpresa(f.email.value)) { msg.style.color = 'var(--red)'; msg.textContent = MSG_DOMINIO; return; }
         const btn = f.querySelector('button.primary'); btn.disabled = true; msg.style.color = ''; msg.textContent = 'Enviando...';
         try {
           const d = await api('/esqueci-senha', { method: 'POST', body: JSON.stringify({ email: f.email.value.trim(), base: baseApp() }) });
@@ -1310,11 +1315,11 @@
       <div class="section-title">Novo usuário</div>
       <form id="novoOp" class="card pad op-form">
         <div><label class="f">Nome (login)</label><input class="input" name="nome" placeholder="Ex.: Veloso" maxlength="40" required></div>
-        <div><label class="f">E-mail</label><input class="input" name="email" type="email" placeholder="nome@verticalrio.com" maxlength="254" autocapitalize="none" spellcheck="false" required></div>
+        <div><label class="f">E-mail</label><input class="input" name="email" type="email" placeholder="usuario@verticalrio.com" maxlength="254" autocapitalize="none" spellcheck="false" required></div>
         <div><label class="f">Perfil</label><select class="input" name="perfil">${Object.entries(PERFIS).map(([k, l]) => `<option value="${k}" ${k === 'balcao' ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <button class="btn primary" style="justify-content:center">${icon('plus')} Enviar convite</button>
       </form>
-      <p class="muted small" style="margin:8px 2px 0">A pessoa recebe um e-mail com um link (vale 24 horas) para criar a própria senha. Até lá, a conta fica <b>Pendente</b>.</p>
+      <p class="muted small" style="margin:8px 2px 0">Só e-mails <b>@verticalrio.com</b> são aceitos. A pessoa recebe um e-mail com um link (vale 24 horas) para criar a própria senha. Até lá, a conta fica <b>Pendente</b>.</p>
       <p class="muted small" style="margin:8px 2px 0">${Object.entries(PERFIS).map(([k, l]) => `<b>${l}</b>: ${PERFIS_DESC[k]}.`).join(' ')} <b>Telas públicas</b> (TV da sala de espera): sem login, só horário, produto, pulseira, status e observações marcadas para a TV.</p>
       <div class="section-title">Usuários cadastrados <span>${ativos} ativo${ativos === 1 ? '' : 's'} de ${OPERS.length}</span></div>
       ${operErro ? `<div class="empty">${esc(operErro)}</div>` : `<div class="list">${OPERS.map(o => `<div class="item op-row" data-oid="${o.id}">
@@ -1388,6 +1393,7 @@
     if (no) no.onsubmit = async e => {
       e.preventDefault();
       const nome = no.nome.value.trim();
+      if (!emailDaEmpresa(no.email.value)) { toast(MSG_DOMINIO); no.email.focus(); return; }
       const btn = no.querySelector('button'); btn.disabled = true;
       await opConvite({ op: 'criar', nome, email: no.email.value.trim(), ...perfilBody(no.perfil.value) }, nome);
       btn.disabled = false;
@@ -1403,14 +1409,15 @@
         if (!o.email) { toast('Cadastre o e-mail desse usuário primeiro'); return; }
         if (confirm(o.status === 'pendente' ? `Reenviar o convite para ${o.nome} (${o.email})? O link anterior deixa de valer.` : `Enviar para ${o.nome} (${o.email}) um link para criar uma nova senha? A senha atual continua valendo até ele usar o link.`)) opConvite({ op: 'convite', id }, o.nome);
       };
-      row.querySelector('[data-oemail]').onclick = () => modal(`E-mail · ${esc(o.nome)}`, 'Usado no convite, no "Esqueci minha senha" e como login.', `<form id="emForm">
-          <div class="field"><label class="f">E-mail</label><input class="input" name="email" type="email" maxlength="254" autocapitalize="none" spellcheck="false" required value="${esc(o.email || '')}"></div>
+      row.querySelector('[data-oemail]').onclick = () => modal(`E-mail · ${esc(o.nome)}`, 'Usado no convite, no "Esqueci minha senha" e como login. Só e-mails @verticalrio.com.', `<form id="emForm">
+          <div class="field"><label class="f">E-mail</label><input class="input" name="email" type="email" placeholder="usuario@verticalrio.com" maxlength="254" autocapitalize="none" spellcheck="false" required value="${esc(o.email || '')}"></div>
           <p class="small" id="emErr" style="color:var(--red);min-height:16px;margin:0"></p>
           <div class="actions"><button type="button" class="btn" data-x>Cancelar</button><button class="btn primary">Salvar</button></div></form>`,
       (m, close) => {
         const f = m.querySelector('#emForm'); f.email.focus();
         f.onsubmit = async e => {
           e.preventDefault();
+          if (!emailDaEmpresa(f.email.value)) { m.querySelector('#emErr').textContent = MSG_DOMINIO; return; }
           try { OPERS = (await api('/operadores', { method: 'POST', body: JSON.stringify({ op: 'email', id, email: f.email.value.trim() }) })).operadores; close(); toast('E-mail atualizado'); render(); }
           catch (x) { m.querySelector('#emErr').textContent = x.message; }
         };
