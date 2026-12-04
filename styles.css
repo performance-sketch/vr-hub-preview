@@ -348,7 +348,7 @@ body.tv .tv-main { min-height: calc(100vh - 64px); align-items: start; }
 
 /* ---------- Operadores ---------- */
 .op-login { max-width: 420px; }
-.op-form { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr auto; gap: 12px; align-items: end; }
+.op-form { display: grid; grid-template-columns: 1.1fr 1.6fr 1.1fr auto; gap: 12px; align-items: end; }
 .op-row { flex-wrap: wrap; }
 @media (max-width: 860px) { .op-form { grid-template-columns: 1fr 1fr; } .op-form .btn { grid-column: 1 / -1; } }
 @media (max-width: 700px) { .brand-sub, .brand-sep { display: none; } }

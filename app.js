@@ -185,8 +185,8 @@
   }
   function loginModal(then) {
     modal('Entrar como operador', 'Suas alterações ficam registradas no histórico com o seu nome.', `<form id="opLogin">
-        <div class="field"><label class="f">Nome</label><input class="input" name="nome" autocomplete="username" required></div>
-        <div class="field"><label class="f">PIN ou senha</label><input class="input" name="pin" type="password" autocomplete="current-password" required></div>
+        <div class="field"><label class="f">Login ou e-mail</label><input class="input" name="nome" autocomplete="username" autocapitalize="none" required></div>
+        <div class="field"><label class="f">Senha</label><input class="input" name="pin" type="password" autocomplete="current-password" required></div>
         <p class="small" id="opErr" style="color:var(--red);min-height:16px;margin:0"></p>
         <div class="actions"><button type="button" class="linkbtn small" data-esqueci>Esqueci minha senha</button><button type="button" class="btn" data-x>Cancelar</button><button class="btn primary">Entrar</button></div></form>`,
     (m, close) => {
@@ -204,11 +204,34 @@
     });
   }
   function logoutOp() { sairConta(); }
-  // "Esqueci minha senha": login + chave de recuperação (guardada pelo administrador do site) + nova senha.
-  // Deu certo: a pessoa já entra; depois(d) faz o mesmo que um login normal.
+  // endereço desta tela, que vai nos links dos e-mails (convite e nova senha)
+  const baseApp = () => location.origin + location.pathname;
+  // "Esqueci minha senha": a pessoa informa o e-mail e recebe um link (30 min, uso único) para criar uma nova senha.
+  // Sem e-mail configurado no servidor (ou sem acesso ao e-mail), dá para usar a chave de recuperação.
   function esqueciSenha(depois, nomeInicial) {
-    modal('Esqueci minha senha', 'Informe seu login, a chave de recuperação e a nova senha. A chave de recuperação fica com o administrador do sistema. Se não tiver a chave, peça a um administrador para criar uma nova senha para você em Usuários.', `<form id="esqForm">
-        <div class="field"><label class="f">Login</label><input class="input" name="nome" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(nomeInicial || '')}"></div>
+    const email = /@/.test(nomeInicial || '') ? nomeInicial : '';
+    modal('Esqueci minha senha', 'Informe o e-mail cadastrado. Vamos enviar um link para você criar uma nova senha. O link vale 30 minutos e só pode ser usado uma vez.', `<form id="esqMail">
+        <div class="field"><label class="f">E-mail</label><input class="input" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value="${esc(email)}"></div>
+        <p class="small" id="esqMsg" style="min-height:16px;margin:0"></p>
+        <div class="actions"><button type="button" class="linkbtn small" data-chave>Tenho a chave de recuperação</button><button type="button" class="btn" data-x>Fechar</button><button class="btn primary">Enviar link</button></div></form>`,
+    (m, close) => {
+      const f = m.querySelector('#esqMail'), msg = m.querySelector('#esqMsg'); f.email.focus();
+      m.querySelector('[data-chave]').onclick = () => { close(); esqueciChave(depois, nomeInicial); };
+      f.onsubmit = async e => {
+        e.preventDefault();
+        const btn = f.querySelector('button.primary'); btn.disabled = true; msg.style.color = ''; msg.textContent = 'Enviando...';
+        try {
+          const d = await api('/esqueci-senha', { method: 'POST', body: JSON.stringify({ email: f.email.value.trim(), base: baseApp() }) });
+          msg.style.color = 'var(--green, #16a34a)'; msg.textContent = d.mensagem; btn.textContent = 'Reenviar';
+        } catch (x) { msg.style.color = 'var(--red)'; msg.textContent = x.message; }
+        btn.disabled = false;
+      };
+    });
+  }
+  // recuperação pela chave (variável RECUPERACAO_CHAVE do servidor): login + chave + nova senha; deu certo, já entra
+  function esqueciChave(depois, nomeInicial) {
+    modal('Chave de recuperação', 'Informe seu login, a chave de recuperação e a nova senha. A chave de recuperação fica com o administrador do sistema. Se não tiver a chave, peça a um administrador para criar uma nova senha para você em Usuários.', `<form id="esqForm">
+        <div class="field"><label class="f">Login ou e-mail</label><input class="input" name="nome" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(nomeInicial || '')}"></div>
         <div class="field"><label class="f">Chave de recuperação</label><input class="input" name="chave" type="password" autocomplete="off" spellcheck="false" required></div>
         <div class="field"><label class="f">Nova senha</label><input class="input" name="novo" type="password" minlength="4" maxlength="32" placeholder="4 a 32 caracteres" autocomplete="new-password" required></div>
         <div class="field"><label class="f">Confirmar nova senha</label><input class="input" name="novo2" type="password" autocomplete="new-password" required></div>
@@ -1264,10 +1287,10 @@
     const head = `<div class="page-head"><div><h1>Usuários e permissões</h1><p>Cada pessoa tem login próprio. Não use contas compartilhadas. Cada usuário vê só o que o perfil dele permite, e os acessos e alterações ficam no histórico.</p></div></div>`;
     if (!OPS.operador) {
       return `${head}<div class="op-login card pad">
-        <h2 style="margin:0 0 4px;font-size:20px">Entrar</h2><p class="muted" style="margin:0 0 18px">Use o nome e o PIN que o administrador cadastrou para você.</p>
+        <h2 style="margin:0 0 4px;font-size:20px">Entrar</h2><p class="muted" style="margin:0 0 18px">Use seu login (ou e-mail) e a senha que você criou pelo link do convite.</p>
         <form id="opPageLogin">
-          <div class="field"><label class="f" for="lgNome">Nome</label><input id="lgNome" class="input" name="nome" autocomplete="username" required></div>
-          <div class="field"><label class="f" for="lgPin">PIN ou senha</label><input id="lgPin" class="input" name="pin" type="password" autocomplete="current-password" required></div>
+          <div class="field"><label class="f" for="lgNome">Login ou e-mail</label><input id="lgNome" class="input" name="nome" autocomplete="username" autocapitalize="none" required></div>
+          <div class="field"><label class="f" for="lgPin">Senha</label><input id="lgPin" class="input" name="pin" type="password" autocomplete="current-password" required></div>
           <p id="lgErr" class="small" style="color:var(--red);min-height:16px;margin:0 0 8px"></p>
           <button class="btn primary" style="width:100%;justify-content:center">Entrar</button>
           <p style="text-align:center;margin:12px 0 0"><button type="button" class="linkbtn small" data-esqueci>Esqueci minha senha</button></p>
@@ -1286,21 +1309,41 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:16px">${porPerfil}</div>
       <div class="section-title">Novo usuário</div>
       <form id="novoOp" class="card pad op-form">
-        <div><label class="f">Nome</label><input class="input" name="nome" placeholder="Ex.: Veloso" maxlength="40" required></div>
-        <div><label class="f">PIN ou senha</label><input class="input" name="pin" type="password" minlength="4" maxlength="32" placeholder="4 a 32 caracteres" required></div>
-        <div><label class="f">Confirmar</label><input class="input" name="pin2" type="password" minlength="4" maxlength="32" required></div>
+        <div><label class="f">Nome (login)</label><input class="input" name="nome" placeholder="Ex.: Veloso" maxlength="40" required></div>
+        <div><label class="f">E-mail</label><input class="input" name="email" type="email" placeholder="nome@verticalrio.com" maxlength="254" autocapitalize="none" spellcheck="false" required></div>
         <div><label class="f">Perfil</label><select class="input" name="perfil">${Object.entries(PERFIS).map(([k, l]) => `<option value="${k}" ${k === 'balcao' ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-        <button class="btn primary" style="justify-content:center">${icon('plus')} Cadastrar</button>
+        <button class="btn primary" style="justify-content:center">${icon('plus')} Enviar convite</button>
       </form>
+      <p class="muted small" style="margin:8px 2px 0">A pessoa recebe um e-mail com um link (vale 24 horas) para criar a própria senha. Até lá, a conta fica <b>Pendente</b>.</p>
       <p class="muted small" style="margin:8px 2px 0">${Object.entries(PERFIS).map(([k, l]) => `<b>${l}</b>: ${PERFIS_DESC[k]}.`).join(' ')} <b>Telas públicas</b> (TV da sala de espera): sem login, só horário, produto, pulseira, status e observações marcadas para a TV.</p>
       <div class="section-title">Usuários cadastrados <span>${ativos} ativo${ativos === 1 ? '' : 's'} de ${OPERS.length}</span></div>
       ${operErro ? `<div class="empty">${esc(operErro)}</div>` : `<div class="list">${OPERS.map(o => `<div class="item op-row" data-oid="${o.id}">
           <div class="grow"><div class="title" style="${o.ativo ? '' : 'text-decoration:line-through;color:var(--muted-fg)'}">${esc(o.nome)}${o.id === eu.id ? ' <span class="muted small">(você)</span>' : ''}</div>
-            <div class="meta">${o.ativo ? 'Ativo' : 'Desativado'} · ${PERFIS[perfilDe(o)]} · ${quando(o.ultimoAcesso)}</div></div>
+            <div class="meta">${statusTag(o)} · ${o.email ? esc(o.email) : '<span style="color:var(--red)">sem e-mail</span>'} · ${PERFIS[perfilDe(o)]} · ${quando(o.ultimoAcesso)}</div></div>
           <select class="input" data-operfil style="width:200px" ${o.id === eu.id ? 'disabled' : ''}>${Object.entries(PERFIS).map(([k, l]) => `<option value="${k}" ${perfilDe(o) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          ${o.ativo ? `<button class="btn" data-oconv title="${o.status === 'pendente' ? 'Manda um link novo de 24 h; o anterior deixa de valer' : 'Manda por e-mail um link de 30 min para a pessoa criar uma nova senha'}">${o.status === 'pendente' ? 'Reenviar convite' : 'Enviar link de senha'}</button>` : ''}
+          <button class="btn" data-oemail>E-mail</button>
           <button class="btn" data-opin>Nova senha</button>
           ${o.id === eu.id ? '' : `<button class="btn" data-oativo>${o.ativo ? 'Desativar' : 'Reativar'}</button><button class="btn danger" data-odel>${icon('trash')} Excluir</button>`}
         </div>`).join('')}</div>`}`;
+  }
+  const STATUS_CONTA = { ativo: ['Ativo', 'var(--green, #16a34a)'], pendente: ['Pendente de ativação', '#b45309'], desativado: ['Desativado', 'var(--muted-fg)'] };
+  function statusTag(o) {
+    const st = o.status || (o.ativo ? 'ativo' : 'desativado'), [l, c] = STATUS_CONTA[st] || STATUS_CONTA.ativo;
+    const exp = st === 'pendente' && o.conviteExpira ? (new Date(o.conviteExpira) < new Date() ? ' (convite expirado)' : '') : '';
+    return `<b style="color:${c};font-weight:600">${l}${exp}</b>`;
+  }
+  // resultado do envio do convite / link: se o e-mail não saiu, mostra o link para o administrador mandar por outro meio
+  function avisoConvite(c, nome) {
+    if (!c) return;
+    if (c.enviado) { toast(`E-mail enviado para ${c.para}`); return; }
+    modal('E-mail não enviado', `${esc(c.motivo || '')} Copie o link abaixo e envie para ${esc(nome)} por outro meio (WhatsApp, por exemplo). Ele é pessoal e só pode ser usado uma vez.`, `
+        <div class="field"><input class="input" id="lkConv" readonly value="${esc(c.link || '')}"></div>
+        <div class="actions"><button type="button" class="btn" data-x>Fechar</button><button type="button" class="btn primary" id="lkCopiar">Copiar link</button></div>`,
+    (m) => {
+      const i = m.querySelector('#lkConv'); i.select();
+      m.querySelector('#lkCopiar').onclick = async () => { try { await navigator.clipboard.writeText(i.value); toast('Link copiado'); } catch (e) { i.select(); document.execCommand('copy'); toast('Link copiado'); } };
+    });
   }
   function pinModal(titulo, desc, comAtual, onOk) {
     modal(titulo, desc, `<form id="pinForm">
@@ -1337,11 +1380,17 @@
       toast('PIN alterado');
     });
     const opCall = async (body, msg) => { try { OPERS = (await api('/operadores', { method: 'POST', body: JSON.stringify(body) })).operadores; toast(msg); render(); } catch (e) { toast(e.message); } };
+    const opConvite = async (body, nome) => {
+      try { const d = await api('/operadores', { method: 'POST', body: JSON.stringify({ ...body, base: baseApp() }) }); OPERS = d.operadores; render(); avisoConvite(d.convite, nome); return true; }
+      catch (e) { toast(e.message); return false; }
+    };
     const no = root.querySelector('#novoOp');
-    if (no) no.onsubmit = e => {
+    if (no) no.onsubmit = async e => {
       e.preventDefault();
-      if (no.pin.value !== no.pin2.value) return toast('Os PINs não conferem');
-      opCall({ op: 'criar', nome: no.nome.value.trim(), pin: no.pin.value, ...perfilBody(no.perfil.value) }, `Usuário ${no.nome.value.trim()} cadastrado`);
+      const nome = no.nome.value.trim();
+      const btn = no.querySelector('button'); btn.disabled = true;
+      await opConvite({ op: 'criar', nome, email: no.email.value.trim(), ...perfilBody(no.perfil.value) }, nome);
+      btn.disabled = false;
     };
     root.querySelectorAll('[data-oid]').forEach(row => {
       const id = row.dataset.oid, o = OPERS.find(x => x.id === id);
@@ -1349,6 +1398,23 @@
       row.querySelector('[data-opin]').onclick = () => (o.id === OPS.operador.id ? mp.click()
         : pinModal(`Novo PIN · ${o.nome}`, 'O operador passa a entrar com este PIN. Sessões abertas com o PIN antigo são encerradas.', false, novo =>
           api('/operadores', { method: 'POST', body: JSON.stringify({ op: 'pin', id, pin: novo }) }).then(d => { OPERS = d.operadores; toast('PIN redefinido'); render(); })));
+      const cv = row.querySelector('[data-oconv]');
+      if (cv) cv.onclick = () => {
+        if (!o.email) { toast('Cadastre o e-mail desse usuário primeiro'); return; }
+        if (confirm(o.status === 'pendente' ? `Reenviar o convite para ${o.nome} (${o.email})? O link anterior deixa de valer.` : `Enviar para ${o.nome} (${o.email}) um link para criar uma nova senha? A senha atual continua valendo até ele usar o link.`)) opConvite({ op: 'convite', id }, o.nome);
+      };
+      row.querySelector('[data-oemail]').onclick = () => modal(`E-mail · ${esc(o.nome)}`, 'Usado no convite, no "Esqueci minha senha" e como login.', `<form id="emForm">
+          <div class="field"><label class="f">E-mail</label><input class="input" name="email" type="email" maxlength="254" autocapitalize="none" spellcheck="false" required value="${esc(o.email || '')}"></div>
+          <p class="small" id="emErr" style="color:var(--red);min-height:16px;margin:0"></p>
+          <div class="actions"><button type="button" class="btn" data-x>Cancelar</button><button class="btn primary">Salvar</button></div></form>`,
+      (m, close) => {
+        const f = m.querySelector('#emForm'); f.email.focus();
+        f.onsubmit = async e => {
+          e.preventDefault();
+          try { OPERS = (await api('/operadores', { method: 'POST', body: JSON.stringify({ op: 'email', id, email: f.email.value.trim() }) })).operadores; close(); toast('E-mail atualizado'); render(); }
+          catch (x) { m.querySelector('#emErr').textContent = x.message; }
+        };
+      });
       const at = row.querySelector('[data-oativo]');
       if (at) at.onclick = () => opCall({ op: 'ativo', id, ativo: !o.ativo }, o.ativo ? 'Usuário desativado: o acesso foi revogado na hora' : 'Usuário reativado');
       const del = row.querySelector('[data-odel]');
@@ -1471,7 +1537,7 @@
     document.getElementById('app').innerHTML = `<header class="top"><div class="wrap wide"><a href="${HUB}" title="Menu principal"><img class="logo" src="brand/vertical-rio-logo-black.png" alt="VERTICAL.RIO"></a><span class="brand-sep"></span><span class="brand-sub">Operations Hub</span></div></header>
       <main class="wrap" style="max-width:420px;padding-top:64px">
         <form id="lockForm" class="card pad"><h1 style="font-size:22px;margin:0 0 6px">Entrar</h1><p class="muted" style="margin:0 0 18px">Acesso restrito à equipe da Vertical Rio. Use seu login e senha individuais. Não compartilhe sua senha nem a deixe anotada em local visível.</p>
-          <div class="field"><label class="f" for="login">Login</label><input id="login" class="input" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></div>
+          <div class="field"><label class="f" for="login">Login ou e-mail</label><input id="login" class="input" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></div>
           <div class="field"><label class="f" for="senha">Senha</label><input id="senha" class="input" name="senha" type="password" autocomplete="current-password" required></div>
           <p id="lockErr" class="small" style="color:var(--red);min-height:18px;margin:0 0 8px"></p>
           <button class="btn primary" style="width:100%;justify-content:center">Entrar</button>
@@ -1489,7 +1555,7 @@
         await prepararDados();
         start();
       } catch (err) {
-        document.getElementById('lockErr').textContent = err.status === 401 ? 'Login ou senha incorretos.' : (err.message || 'Não foi possível entrar.');
+        document.getElementById('lockErr').textContent = err.status === 401 && !/convite/i.test(err.message) ? 'Login ou senha incorretos.' : (err.message || 'Não foi possível entrar.');
         btn.disabled = false; btn.textContent = 'Entrar'; f.senha.select();
       }
     };
@@ -1509,9 +1575,48 @@
     window.SEED = await decryptSeed(chave);
     try { localStorage.removeItem(KEY); localStorage.setItem(UNLOCK, window.SEED_ENC.salt); } catch (err) { /* sem storage */ }
   }
+  // link do e-mail (convite ou nova senha): ?senha=TOKEN → a pessoa cria a senha e já entra
+  async function telaSenhaLink(tk) {
+    const limpaUrl = () => { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* */ } };
+    document.title = 'Criar senha · VERTICAL RIO';
+    const app = document.getElementById('app');
+    const casca = corpo => `<header class="top"><div class="wrap wide"><a href="${HUB}" title="Menu principal"><img class="logo" src="brand/vertical-rio-logo-black.png" alt="VERTICAL.RIO"></a><span class="brand-sep"></span><span class="brand-sub">Operations Hub</span></div></header>
+      <main class="wrap" style="max-width:420px;padding-top:64px">${corpo}</main>`;
+    app.innerHTML = casca('<div class="card pad"><p class="muted" style="margin:0">Conferindo o link...</p></div>');
+    let info;
+    try { info = await api('/senha-link', { method: 'POST', body: JSON.stringify({ token: tk }) }); }
+    catch (e) {
+      app.innerHTML = casca(`<div class="card pad"><h1 style="font-size:22px;margin:0 0 6px">Link inválido</h1><p class="muted" style="margin:0 0 18px">${esc(e.message)}</p><button class="btn primary" id="irLogin" style="width:100%;justify-content:center">Ir para o login</button></div>`);
+      document.getElementById('irLogin').onclick = () => { limpaUrl(); lockScreen(); };
+      return;
+    }
+    const convite = info.tipo === 'convite';
+    app.innerHTML = casca(`<form id="slForm" class="card pad"><h1 style="font-size:22px;margin:0 0 6px">${convite ? 'Crie sua senha' : 'Nova senha'}</h1>
+        <p class="muted" style="margin:0 0 18px">Olá, <b>${esc(info.nome)}</b>. ${convite ? 'Bem-vindo(a) ao Operations Hub! Crie a senha que você vai usar para entrar.' : 'Crie uma nova senha para entrar.'} Salve a senha no seu gerenciador de senhas (LastPass).</p>
+        <input type="text" name="username" autocomplete="username" value="${esc(info.nome)}" hidden>
+        <div class="field"><label class="f">Nova senha</label><input class="input" name="novo" type="password" minlength="4" maxlength="32" placeholder="4 a 32 caracteres" autocomplete="new-password" required autofocus></div>
+        <div class="field"><label class="f">Confirmar nova senha</label><input class="input" name="novo2" type="password" autocomplete="new-password" required></div>
+        <p id="slErr" class="small" style="color:var(--red);min-height:18px;margin:0 0 8px"></p>
+        <button class="btn primary" style="width:100%;justify-content:center">Salvar e entrar</button></form>`);
+    const f = document.getElementById('slForm');
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const err = document.getElementById('slErr'), btn = f.querySelector('button');
+      if (f.novo.value !== f.novo2.value) { err.textContent = 'As senhas não conferem.'; return; }
+      btn.disabled = true; err.textContent = '';
+      try {
+        const d = await api('/senha-link', { method: 'POST', body: JSON.stringify({ token: tk, novo: f.novo.value }) });
+        try { localStorage.setItem(TOKEN_KEY, d.token); } catch (x) { /* */ }
+        limpaUrl(); OPS.operador = d.operador;
+        await prepararDados(); start(); toast(convite ? `Bem-vindo(a), ${d.operador.nome}!` : 'Senha alterada');
+      } catch (x) { err.textContent = x.message; btn.disabled = false; }
+    };
+  }
   // sempre exige um usuário logado (sessão válida no servidor) antes de abrir qualquer tela
   async function boot() {
     if (window.SEED) { window.SEED_DEV = true; return start(); }   // versão local de desenvolvimento (data.js aberto)
+    const tkSenha = new URLSearchParams(location.search).get('senha');
+    if (tkSenha) return telaSenhaLink(tkSenha);
     if (!token()) return lockScreen();
     try {
       const d = await api('/eu');
