@@ -18,7 +18,7 @@ header{height:250px;padding:56px 64px 0;display:flex;justify-content:space-betwe
 .voo{flex:none;min-height:0;display:grid;grid-template-columns:214px minmax(0,1fr) auto;column-gap:14px;align-items:center;padding:0 24px;border-radius:28px;background:rgba(255,255,255,.045);position:relative;transition:background .4s,transform .4s;animation:entra .5s ease both}
 .voo .hora{font-size:84px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
 .voo.compacto .hora{font-size:64px}
-.voo .prod{font-size:66px;font-weight:600;line-height:1.05;letter-spacing:-.01em}
+.voo .prod{font-size:28px;font-weight:500;line-height:1.15;letter-spacing:0;color:#a1a1a6} /* produto discreto; a pulseira é o destaque */
 /* produto 2x: ocupa a largura toda na 1ª linha; status desce para a linha da pulseira */
 .voo{row-gap:6px;padding-top:33px;padding-bottom:33px;max-height:none}
 .voo>div:nth-child(2){display:contents}
@@ -27,17 +27,21 @@ header{height:250px;padding:56px 64px 0;display:flex;justify-content:space-betwe
 .voo .meta{grid-column:2;grid-row:2;margin-top:0}
 .voo .st{grid-column:3;grid-row:1/4;align-self:center} /* status centralizado na altura do card */
 .voo .obs{grid-column:2/4;grid-row:3}
-.voo.compacto .prod{font-size:52px}
+.voo.compacto .prod{font-size:22px}
+.claro .voo .prod{color:#6e6e73}
 .voo .meta{display:flex;align-items:center;gap:18px;margin-top:12px;font-size:28px;color:#a1a1a6;font-weight:500;white-space:nowrap}
 .voo.compacto .meta{font-size:22px;margin-top:6px}
-.voo .meta .bl{width:62px;height:36px;border-radius:10px;display:inline-block;flex:none}
-.voo.compacto .meta .bl{width:46px;height:26px}
+.voo .meta .bl{width:92px;height:54px;border-radius:14px;display:inline-block;flex:none}
+.voo.compacto .meta .bl{width:78px;height:46px;border-radius:12px}
+.voo .meta .cor{font-size:42px;font-weight:700;color:#f5f5f7;line-height:1.15}
+.voo.compacto .meta .cor{font-size:36px}
+.claro .voo .meta .cor{color:#1d1d1f}
 .voo .meta:has(.emb){flex-wrap:wrap;row-gap:10px}
 .voo .meta:has(.emb)::after{content:"";flex-basis:100%;order:1} /* quebra: o embarque fica numa linha própria */
-.voo .meta .emb{order:2;flex:none;white-space:nowrap;margin-top:4px;padding:8px 26px;border-radius:999px;background:rgba(255,255,255,.1);color:#f5f5f7;font-size:42px;font-weight:700;line-height:1.15}
-.voo.compacto .meta .emb{font-size:36px;padding:8px 24px;margin-top:4px}
+.voo .meta .emb{order:2;flex:none;white-space:nowrap;margin-top:4px;padding:0;color:#f5f5f7;font-size:42px;font-weight:700;line-height:1.15}
+.voo.compacto .meta .emb{font-size:36px;margin-top:4px}
 .voo .meta .emb b{font-variant-numeric:tabular-nums;font-weight:800}
-.claro .voo .meta .emb{background:rgba(0,0,0,.06);color:#1d1d1f}
+.claro .voo .meta .emb{color:#1d1d1f}
 .voo .cod{font-variant-numeric:tabular-nums;color:#d8d4d0}
 .st{justify-self:end;font-size:24px;font-weight:700;letter-spacing:.03em;padding:10px 18px;border-radius:999px;background:rgba(255,255,255,.06);text-align:center;white-space:nowrap}
 .voo.compacto .st{font-size:22px;padding:10px 18px}
@@ -82,7 +86,6 @@ body.pisca-pulseira::after{display:none} /* durante o piscar da pulseira, sem a 
 .voo .obs{margin-top:12px;font-size:44px;line-height:1.2;font-weight:500;color:#e5e5ea;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .voo.compacto .obs{font-size:32px;line-height:1.2;margin-top:6px;-webkit-line-clamp:2}
 .claro .voo .obs{color:#3a3a3c}
-.voo .obs::before{content:"💬 "} /* balão antes da mensagem, como na TV de novembro */
 /* troca de idioma suave: o texto some (fade), troca e volta; os cards não piscam */
 #tit,.cab,#rod,#notaTxt,#lista .prod,#lista .st,#lista .meta,#alerta>div{transition:opacity .5s ease}
 body.trocando #tit,body.trocando .cab,body.trocando #rod,body.trocando #notaTxt,body.trocando #lista .prod,body.trocando #lista .st,body.trocando #lista .meta,body.trocando #alerta>div{opacity:0}
@@ -157,7 +160,7 @@ const TX={
  es:{tit:'SALIDAS',sub:'Próximos vuelos',h:['HORA','VUELO','ESTADO'],pax:'PAX',pul:'pulsera',rod:'Verifique el color de su pulsera.',nada:'NO HAY MÁS VUELOS HOY',nadaSub:'Gracias por volar con Vertical Rio',
   st:{CONFIRMADO:'CONFIRMADO',EMBARCANDO:'EMBARCANDO',VOANDO:'EN VUELO',ATRASADO:'RETRASADO'},
   cor:{BRANCA:'Blanca',PRETA:'Negra',AMARELA:'Amarilla',VERDE:'Verde',AZUL:'Azul'}}};
-const PROD={pt:{DOORS_OFF_30:'Doors Off 30 min',DOORS_OFF_45:'Doors Off 45 min',DOORS_ON_30:'Doors On 30 min'},en:{DOORS_OFF_30:'Doors Off 30 min',DOORS_OFF_45:'Doors Off 45 min',DOORS_ON_30:'Doors On 30 min'},es:{DOORS_OFF_30:'Doors Off 30 min',DOORS_OFF_45:'Doors Off 45 min',DOORS_ON_30:'Doors On 30 min'}};
+const PROD={pt:{DOORS_OFF_30:'Doors Off 30',DOORS_OFF_45:'Doors Off 45',DOORS_ON_30:'Doors On 30'},en:{DOORS_OFF_30:'Doors Off 30',DOORS_OFF_45:'Doors Off 45',DOORS_ON_30:'Doors On 30'},es:{DOORS_OFF_30:'Doors Off 30',DOORS_OFF_45:'Doors Off 45',DOORS_ON_30:'Doors On 30'}};
 // cartão do aviso: [rótulo, título] em cada idioma; o cartão segue o idioma da tela (rodízio PT/EN/ES)
 const AVISO={
  embarque:{pt:['EMBARQUE','Embarque autorizado'],en:['BOARDING','Boarding now'],es:['EMBARQUE','Embarque autorizado']},
@@ -205,8 +208,8 @@ function render(){
  const comp=n>5?' compacto':'';
  el.innerHTML=vs.map(v=>`<div class="voo${comp}${v.status==='CANCELADO'?' cancel':''}${destaque===v.id?' destaque':''}">
    <div class="hora">${v.hora}</div>
-   <div><div class="prod">${PROD[lang][v.produto]||v.produtoNome}</div>
-     <div class="meta"><span class="bl" style="background:${OPS_PULSEIRAS[v.pulseira]};${v.pulseira==='PRETA'?'box-shadow:0 0 0 2px rgba(255,255,255,.35)':''}"></span><span>${t.cor[v.pulseira]}${v.tipo==='PRIVADO'?' · '+({pt:'Privativo',en:'Private',es:'Privado'})[lang]:''}</span>${v.embarque?`<span class="emb">${BOARD_TXT[lang]} <b>${opsEsc(v.embarque)}</b></span>`:''}</div>${v.obsTv&&v.obs?`<div class="obs">${opsEsc(obsIdioma(v.obs))}</div>`:''}</div>
+   <div><div class="prod">${PROD[lang][v.produto]||String(v.produtoNome||'').replace(/\s*min\.?$/i,'')}</div>
+     <div class="meta"><span class="bl" style="background:${OPS_PULSEIRAS[v.pulseira]};${v.pulseira==='PRETA'?'box-shadow:0 0 0 2px rgba(255,255,255,.35)':''}"></span><span class="cor">${t.cor[v.pulseira]}${v.tipo==='PRIVADO'?' · '+({pt:'Privativo',en:'Private',es:'Privado'})[lang]:''}</span>${v.embarque?`<span class="emb">${BOARD_TXT[lang]} <b>${opsEsc(v.embarque)}</b></span>`:''}</div>${v.obsTv&&v.obs?`<div class="obs">${opsEsc(obsIdioma(v.obs))}</div>`:''}</div>
    ${OPS_STATUS_TV.includes(v.status)?`<div class="st" style="color:${OPS_TXT_STATUS[v.status]};background:${OPS_COR_STATUS[v.status]}">${t.st[v.status]}</div>`:'<div></div>'}</div>`).join('');
  // se os cards não couberem na tela (muitos embarques/mensagens), usa o modo compacto
  if(!comp&&el.scrollHeight>el.clientHeight+1)el.querySelectorAll('.voo').forEach(c=>c.classList.add('compacto'));
