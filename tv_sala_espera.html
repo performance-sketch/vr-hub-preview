@@ -209,7 +209,7 @@ function render(){
  el.innerHTML=vs.map(v=>`<div class="voo${comp}${v.status==='CANCELADO'?' cancel':''}${destaque===v.id?' destaque':''}">
    <div class="hora">${v.hora}</div>
    <div><div class="prod">${PROD[lang][v.produto]||String(v.produtoNome||'').replace(/\s*min\.?$/i,'')}</div>
-     <div class="meta"><span class="bl" style="background:${OPS_PULSEIRAS[v.pulseira]};${v.pulseira==='PRETA'?'box-shadow:0 0 0 2px rgba(255,255,255,.35)':''}"></span><span class="cor">${t.cor[v.pulseira]}${v.tipo==='PRIVADO'?' · '+({pt:'Privativo',en:'Private',es:'Privado'})[lang]:''}</span>${v.embarque?`<span class="emb">${BOARD_TXT[lang]} <b>${opsEsc(v.embarque)}</b></span>`:''}</div>${v.obsTv&&v.obs?`<div class="obs">${opsEsc(obsIdioma(v.obs))}</div>`:''}</div>
+     <div class="meta"><span class="bl" style="background:${OPS_PULSEIRAS[v.pulseira]};${v.pulseira==='PRETA'?'box-shadow:0 0 0 2px rgba(255,255,255,.35)':''}"></span><span class="cor">${t.cor[v.pulseira]}${v.tipo==='PRIVADO'?' · '+({pt:'Voo Privado',en:'Private Flight',es:'Vuelo Privado'})[lang]:''}</span>${v.embarque?`<span class="emb">${BOARD_TXT[lang]} <b>${opsEsc(v.embarque)}</b></span>`:''}</div>${v.obsTv&&v.obs?`<div class="obs">${opsEsc(obsIdioma(v.obs))}</div>`:''}</div>
    ${OPS_STATUS_TV.includes(v.status)?`<div class="st" style="color:${OPS_TXT_STATUS[v.status]};background:${OPS_COR_STATUS[v.status]}">${t.st[v.status]}</div>`:'<div></div>'}</div>`).join('');
  // se os cards não couberem na tela (muitos embarques/mensagens), usa o modo compacto
  if(!comp&&el.scrollHeight>el.clientHeight+1)el.querySelectorAll('.voo').forEach(c=>c.classList.add('compacto'));
