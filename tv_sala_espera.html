@@ -221,9 +221,9 @@ function render(){
  document.getElementById('off').hidden=!OPS.erro;
  if(alertaAtual)desenhaAlerta();
  document.getElementById('avT').textContent=AVALIE[lang][0];document.getElementById('avS').textContent=AVALIE[lang][1];
- // nota de rodapé (quando existe) + avaliação fixa ficam acima do rodapé; a lista de voos encolhe para não ficar por baixo delas
+ // nota de rodapé OU avaliação acima do rodapé: com nota (ex.: voos cancelados) a avaliação some, para não puxar review negativo; a lista de voos encolhe para não ficar por baixo delas
  const nota=String((OPS.config&&OPS.config.notaTv)||'').trim(),ne=document.getElementById('nota');
- ne.hidden=!nota;if(nota)document.getElementById('notaTxt').textContent=obsIdioma(nota);
+ ne.hidden=!nota;document.getElementById('avalie').hidden=!!nota;if(nota)document.getElementById('notaTxt').textContent=obsIdioma(nota);
  const el=document.getElementById('lista');el.style.bottom=(150+20+document.getElementById('base').offsetHeight+20)+'px';
  const vs=proximos().slice(0,n);
  if(!vs.length){el.innerHTML=`<div class="vazio">${OPS.ok||OPS.erro?t.nada:'…'}<small>${OPS.ok?t.nadaSub:''}</small></div>`;return}
