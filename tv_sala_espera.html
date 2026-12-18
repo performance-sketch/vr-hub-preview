@@ -129,8 +129,8 @@ body.claro{background:radial-gradient(1200px 1000px at 50% 0%,#ffffff 0%,#eceef2
 <div class="cab"><span id="hH"></span><span id="hV"></span><span id="hS"></span></div>
 <div id="lista"></div>
 <div id="base">
-<div id="avalie"><div class="txt"><div class="estrelas" aria-hidden="true">★★★★★</div><b id="avT"></b><span id="avS"></span></div><div class="sep"></div><div class="qr"><img src="assets/qr_avaliacao_google.png" alt="QR Code: avaliação no Google"></div></div>
 <div id="nota" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span id="notaTxt"></span></div>
+<div id="avalie"><div class="txt"><div class="estrelas" aria-hidden="true">★★★★★</div><b id="avT"></b><span id="avS"></span></div><div class="sep"></div><div class="qr"><img src="assets/qr_avaliacao_google.png" alt="QR Code: avaliação no Google"></div></div>
 </div>
 <div id="alerta" aria-live="assertive"></div>
 <div class="rodape"><span id="rod"></span><span class="bls" id="bls"></span></div>
@@ -221,9 +221,9 @@ function render(){
  document.getElementById('off').hidden=!OPS.erro;
  if(alertaAtual)desenhaAlerta();
  document.getElementById('avT').textContent=AVALIE[lang][0];document.getElementById('avS').textContent=AVALIE[lang][1];
- // avaliação OU nota de rodapé (a nota, quando existe, tira a avaliação) fica acima do rodapé; a lista de voos encolhe para não ficar por baixo delas
+ // nota de rodapé (quando existe) + avaliação fixa ficam acima do rodapé; a lista de voos encolhe para não ficar por baixo delas
  const nota=String((OPS.config&&OPS.config.notaTv)||'').trim(),ne=document.getElementById('nota');
- ne.hidden=!nota;document.getElementById('avalie').hidden=!!nota;if(nota)document.getElementById('notaTxt').textContent=obsIdioma(nota);
+ ne.hidden=!nota;if(nota)document.getElementById('notaTxt').textContent=obsIdioma(nota);
  const el=document.getElementById('lista');el.style.bottom=(150+20+document.getElementById('base').offsetHeight+20)+'px';
  const vs=proximos().slice(0,n);
  if(!vs.length){el.innerHTML=`<div class="vazio">${OPS.ok||OPS.erro?t.nada:'…'}<small>${OPS.ok?t.nadaSub:''}</small></div>`;return}
