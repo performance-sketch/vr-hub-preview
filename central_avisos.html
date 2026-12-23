@@ -262,7 +262,7 @@
   <select id="sotaque"><option value="es-ES">Espanha (es-ES)</option><option value="es-US">América Latina (es-US)</option></select>
   <label for="vel">Velocidade da fala: <span id="velTxt">0.95</span></label>
   <input id="vel" type="range" min="0.75" max="1.2" step="0.05" value="0.95" style="width:100%">
-  <small>Voz Chirp 3 HD escolhida acima, a mesma nos 10 idiomas.</small>
+  <small>Voz Chirp 3 HD escolhida acima, a mesma nos 15 idiomas.</small>
   <label>Tempo do aviso na TV</label>
   <div class="tempoTv"><span>Início em 5 minutos</span><input id="tempoInicio5" type="number" min="10" max="600" step="5" inputmode="numeric" aria-label="Segundos do aviso Início em 5 minutos na TV"><span>segundos</span></div>
   <div class="tempoTv"><span>Embarque</span><input id="tempoEmbarque" type="number" min="10" max="600" step="5" inputmode="numeric" aria-label="Segundos do aviso de embarque na TV"><span>segundos</span></div>
@@ -308,12 +308,17 @@ var IDIOMAS = [
   {c:'ru', nome:'Russo', rot:'RU', tts:'ru-RU', tr:'ru', html:'ru'},
   {c:'zh', nome:'Mandarim', rot:'ZH', tts:'cmn-CN', tr:'zh-CN', html:'zh-CN'},
   {c:'it', nome:'Italiano', rot:'IT', tts:'it-IT', tr:'it', html:'it'},
-  {c:'ja', nome:'Japonês', rot:'JA', tts:'ja-JP', tr:'ja', html:'ja'}
+  {c:'ja', nome:'Japonês', rot:'JA', tts:'ja-JP', tr:'ja', html:'ja'},
+  {c:'pl', nome:'Polonês', rot:'PL', tts:'pl-PL', tr:'pl', html:'pl'},
+  {c:'da', nome:'Dinamarquês', rot:'DA', tts:'da-DK', tr:'da', html:'da'},
+  {c:'he', nome:'Hebraico', rot:'HE', tts:'he-IL', tr:'he', html:'he', rtl:true},
+  {c:'ro', nome:'Romeno', rot:'RO', tts:'ro-RO', tr:'ro', html:'ro'},
+  {c:'el', nome:'Grego', rot:'EL', tts:'el-GR', tr:'el', html:'el'}
 ];
 var COD = IDIOMAS.map(function(i){ return i.c; });
 function info(c){ for(var i=0;i<IDIOMAS.length;i++) if(IDIOMAS[i].c===c) return IDIOMAS[i]; return null; }
 
-/* Voz: Chirp 3 HD Sulafat (feminina) nos 10 idiomas. (A fala hoje é gerada pela ElevenLabs, que tem russo e japonês: em 13/11/2026 o árabe saiu e entraram russo e japonês.)
+/* Voz: Chirp 3 HD Sulafat (feminina) nos 15 idiomas. (A fala hoje é gerada pela ElevenLabs, que tem russo e japonês: em 13/11/2026 o árabe saiu e entraram russo e japonês; em 23/12/2026 entraram polonês, dinamarquês, hebraico, romeno e grego. O hebraico só existe no modelo eleven_v3: o servidor troca de modelo sozinho.)
    Se algum idioma futuro não tiver a Sulafat, ponha aqui a voz feminina usada no lugar. */
 var VOZ_PADRAO = 'Sulafat';
 var VOZ_SUBSTITUTA = {};
@@ -327,11 +332,11 @@ function voz(c, sotaque, genero){
   return {lang:lang, name:lang+'-Chirp3-HD-'+v, substituta:!!VOZ_SUBSTITUTA[c]};
 }
 
-var CORES_PADRAO = 'branca | white | blanca | blanc | weiß | wit | белый | 白色 | bianco | 白\n'+
-                   'preta | black | negra | noir | schwarz | zwart | чёрный | 黑色 | nero | 黒\n'+
-                   'amarela | yellow | amarilla | jaune | gelb | geel | жёлтый | 黄色 | giallo | 黄色\n'+
-                   'verde | green | verde | vert | grün | groen | зелёный | 绿色 | verde | 緑\n'+
-                   'azul | blue | azul | bleu | blau | blauw | синий | 蓝色 | blu | 青';
+var CORES_PADRAO = 'branca | white | blanca | blanc | weiß | wit | белый | 白色 | bianco | 白 | białym | hvidt | לבן | albă | λευκό\n'+
+                   'preta | black | negra | noir | schwarz | zwart | чёрный | 黑色 | nero | 黒 | czarnym | sort | שחור | neagră | μαύρο\n'+
+                   'amarela | yellow | amarilla | jaune | gelb | geel | жёлтый | 黄色 | giallo | 黄色 | żółtym | gult | צהוב | galbenă | κίτρινο\n'+
+                   'verde | green | verde | vert | grün | groen | зелёный | 绿色 | verde | 緑 | zielonym | grønt | ירוק | verde | πράσινο\n'+
+                   'azul | blue | azul | bleu | blau | blauw | синий | 蓝色 | blu | 青 | niebieskim | blåt | כחול | albastră | μπλε';
 var CORES_VERSAO = '3';
 function splitCores(txt){
   return String(txt||'').split('\n').map(function(l){return l.split('|').map(function(x){return x.trim();});})
@@ -407,7 +412,7 @@ var MARCADORES = ['horario','cor'];
 /* {sala}: número da sala falado em cada idioma (seletor Sala 1 / Sala 2) */
 var MARCADORES_OK = ['horario','cor','sala'];
 var SALA_ATUAL = 1;
-var SALA_FALA = {1:{pt:'um',en:'one',es:'uno',fr:'un',de:'eins',nl:'één',ru:'один',zh:'一',it:'uno',ja:'1'}, 2:{pt:'dois',en:'two',es:'dos',fr:'deux',de:'zwei',nl:'twee',ru:'два',zh:'二',it:'due',ja:'2'}};
+var SALA_FALA = {1:{pt:'um',en:'one',es:'uno',fr:'un',de:'eins',nl:'één',ru:'один',zh:'一',it:'uno',ja:'1',pl:'jeden',da:'et',he:'אחת',ro:'unu',el:'ένα'}, 2:{pt:'dois',en:'two',es:'dos',fr:'deux',de:'zwei',nl:'twee',ru:'два',zh:'二',it:'due',ja:'2',pl:'dwa',da:'to',he:'שתיים',ro:'doi',el:'δύο'}};
 function salaIdioma(c){ var t=SALA_FALA[SALA_ATUAL]||SALA_FALA[1]; return t[c]||t.en; }
 function trocaSala(t){ return String(t||'').replace(/sala um\b/g,'sala {sala}').replace(/room one\b/g,'room {sala}').replace(/sala uno\b/g,'sala {sala}').replace(/salle un\b/g,'salle {sala}').replace(/Raum eins\b/g,'Raum {sala}').replace(/zaal één/g,'zaal {sala}').replace(/зал номер один/g,'зал номер {sala}').replace(/1番ルーム/g,'{sala}番ルーム').replace(/一号厅/g,'{sala}号厅'); }
 function marcadoresTexto(t){ return (String(t||'').match(/\{([^{}]*)\}/g)||[]).map(function(x){return x.slice(1,-1);}); }
@@ -427,10 +432,15 @@ var MODELO = {
   ru:'Внимание, пассажиры рейса в {horario}, браслет {cor}. Пожалуйста, пройдите в зал номер {sala}. Приятного полёта.',
   zh:'请注意，{horario}航班、{cor}腕带的乘客，请前往{sala}号厅。祝您旅途愉快。',
   it:'Attenzione, passeggeri del volo delle {horario}, braccialetto {cor}. Si prega di recarsi alla sala {sala}. Buon volo.',
-  ja:'ご案内いたします。{horario}発のフライト、{cor}のリストバンドのお客様は、{sala}番ルームへお進みください。よい空の旅を。'
+  ja:'ご案内いたします。{horario}発のフライト、{cor}のリストバンドのお客様は、{sala}番ルームへお進みください。よい空の旅を。',
+  pl:'Uwaga, pasażerowie lotu o godzinie {horario}, z opaską w kolorze {cor}. Prosimy o przejście do sali numer {sala}. Miłego lotu.',
+  da:'Bemærk venligst, passagerer på flyvningen klokken {horario} med {cor} armbånd. Gå venligst til lokale nummer {sala}. God flyvetur.',
+  he:'לתשומת לב הנוסעים בטיסה של השעה {horario}, עם צמיד {cor}. נא לגשת לחדר מספר {sala}. טיסה נעימה.',
+  ro:'Atenție, pasagerii zborului de la ora {horario}, brățară {cor}. Vă rugăm să mergeți la sala numărul {sala}. Zbor plăcut.',
+  el:'Προσοχή, επιβάτες της πτήσης των {horario}, με {cor} βραχιόλι. Παρακαλούμε προσέλθετε στην αίθουσα νούμερο {sala}. Καλή πτήση.'
 };
 /* o encerramento ("Bom voo.") já faz parte do texto de cada idioma acima; não é anexado em separado */
-var ENCERRAMENTO_REF = {"pt": "Bom voo.", "en": "Have a nice flight.", "es": "Buen vuelo.", "fr": "Bon vol.", "de": "Guten Flug.", "nl": "Goede vlucht.", "ru": "Приятного полёта.", "zh": "祝您旅途愉快。", "it": "Buon volo.", "ja": "よい空の旅を。"};
+var ENCERRAMENTO_REF = {"pt": "Bom voo.", "en": "Have a nice flight.", "es": "Buen vuelo.", "fr": "Bon vol.", "de": "Guten Flug.", "nl": "Goede vlucht.", "ru": "Приятного полёта.", "zh": "祝您旅途愉快。", "it": "Buon volo.", "ja": "よい空の旅を。", "pl": "Miłego lotu.", "da": "God flyvetur.", "he": "טיסה נעימה.", "ro": "Zbor plăcut.", "el": "Καλή πτήση."};
 /* modelos embutidos: não podem ser apagados, só duplicados */
 var MODELOS_EMBUTIDOS = [
   {id:'voo', nome:'Chamada de voo', fixo:true, textos:MODELO},
@@ -444,7 +454,12 @@ var MODELOS_EMBUTIDOS = [
     ru:'Внимание, пассажиры рейса в {horario}, браслет {cor}. Полёт начнётся через пять минут.',
     zh:'请注意，{horario}航班、{cor}腕带的乘客，航班将在五分钟后开始。',
     it:'Attenzione, passeggeri del volo delle {horario}, braccialetto {cor}. Il volo inizierà tra cinque minuti.',
-    ja:'ご案内いたします。{horario}発のフライト、{cor}のリストバンドのお客様。フライトはあと5分で始まります。'}},
+    ja:'ご案内いたします。{horario}発のフライト、{cor}のリストバンドのお客様。フライトはあと5分で始まります。',
+    pl:'Uwaga, pasażerowie lotu o godzinie {horario}, z opaską w kolorze {cor}. Lot rozpocznie się za pięć minut.',
+    da:'Bemærk venligst, passagerer på flyvningen klokken {horario} med {cor} armbånd. Flyvningen begynder om fem minutter.',
+    he:'לתשומת לב הנוסעים בטיסה של השעה {horario}, עם צמיד {cor}. הטיסה תתחיל בעוד חמש דקות.',
+    ro:'Atenție, pasagerii zborului de la ora {horario}, brățară {cor}. Zborul va începe în cinci minute.',
+    el:'Προσοχή, επιβάτες της πτήσης των {horario}, με {cor} βραχιόλι. Η πτήση θα ξεκινήσει σε πέντε λεπτά.'}},
   {id:'livre', nome:'Anúncio personalizado', fixo:true, livre:true, textos:{pt:''}}
 ];
 var COR_HEX = {branca:'#ffffff', preta:'#231F20', amarela:'#f5c400', verde:'#2e9d4f', azul:'#2f6fdf'};
