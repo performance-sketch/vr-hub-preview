@@ -48,6 +48,9 @@ header{height:250px;padding:56px 64px 0;display:flex;justify-content:space-betwe
 .voo.cancel .hora,.voo.cancel .prod{text-decoration:line-through;opacity:.55}
 .voo.destaque{background:rgba(245,196,0,.18);box-shadow:0 0 0 4px #f5c400 inset;animation:pulsa 1s ease-in-out infinite}
 @keyframes pulsa{50%{background:rgba(245,196,0,.32)}}
+/* muitos voos: menos espaço dentro e entre os cards */
+#lista.denso{gap:12px}
+#lista.denso .voo{padding-top:14px;padding-bottom:14px}
 .vazio{margin:auto;text-align:center;color:#86868b;font-size:44px;font-weight:600;letter-spacing:.08em}
 .vazio small{display:block;font-size:26px;font-weight:500;margin-top:16px;letter-spacing:.02em}
 .rodape{position:absolute;bottom:0;left:0;right:0;height:150px;display:flex;align-items:center;justify-content:space-between;padding:0 64px;border-top:1px solid rgba(255,255,255,.06);font-size:30px;color:#a1a1a6}
@@ -224,7 +227,7 @@ function render(){
  // nota de rodapé OU avaliação acima do rodapé: com nota (ex.: voos cancelados) a avaliação some, para não puxar review negativo; a lista de voos encolhe para não ficar por baixo delas
  const nota=String((OPS.config&&OPS.config.notaTv)||'').trim(),ne=document.getElementById('nota');
  ne.hidden=!nota;document.getElementById('avalie').hidden=!!nota;if(nota)document.getElementById('notaTxt').textContent=obsIdioma(nota);
- const el=document.getElementById('lista');el.style.bottom=(150+20+document.getElementById('base').offsetHeight+20)+'px';
+ const el=document.getElementById('lista');el.classList.remove('denso');el.style.bottom=(150+20+document.getElementById('base').offsetHeight+20)+'px';
  const vs=proximos().slice(0,n);
  if(!vs.length){el.innerHTML=`<div class="vazio">${OPS.ok||OPS.erro?t.nada:'…'}<small>${OPS.ok?t.nadaSub:''}</small></div>`;return}
  const comp=n>5?' compacto':'';
@@ -234,7 +237,11 @@ function render(){
      <div class="meta"><span class="bl" style="background:${OPS_PULSEIRAS[v.pulseira]};${v.pulseira==='PRETA'?'box-shadow:0 0 0 2px rgba(255,255,255,.35)':''}"></span><span class="cor">${t.cor[v.pulseira]}${v.tipo==='PRIVADO'?' · '+({pt:'Voo Privado',en:'Private Flight',es:'Vuelo Privado'})[lang]:''}</span>${v.embarque?`<span class="emb">${BOARD_TXT[lang]} <b>${opsEsc(v.embarque)}</b></span>`:''}</div>${v.obsTv&&v.obs?`<div class="obs">${opsEsc(obsIdioma(v.obs))}</div>`:''}</div>
    ${OPS_STATUS_TV.includes(v.status)?`<div class="st" style="color:${OPS_TXT_STATUS[v.status]};background:${OPS_COR_STATUS[v.status]}">${t.st[v.status]}</div>`:'<div></div>'}</div>`).join('');
  // se os cards não couberem na tela (muitos embarques/mensagens), usa o modo compacto
- if(!comp&&el.scrollHeight>el.clientHeight+1)el.querySelectorAll('.voo').forEach(c=>c.classList.add('compacto'));
+ // e, se ainda não couberem (ex.: 8 voos), aperta os espaços e reduz os cards até caber: a lista nunca passa por cima da avaliação/nota
+ const cards=[...el.querySelectorAll('.voo')],passa=()=>el.scrollHeight>el.clientHeight+1;
+ if(!comp&&passa())cards.forEach(c=>c.classList.add('compacto'));
+ if(passa())el.classList.add('denso');
+ for(let z=.96;passa()&&z>=.4;z-=.04)cards.forEach(c=>{c.style.zoom=z.toFixed(2)});
 }
 
 // anúncios: cada aviso novo pisca a tela e destaca o voo por 5 s, depois volta ao normal

@@ -482,7 +482,7 @@
   const inicioVoo = v => Date.parse(`${v.data}T${v.acionamento}:00-03:00`);
   const somaMin = (hm, min) => { const [h, m] = hm.split(':').map(Number), t = (h * 60 + m + min) % 1440; return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; };
   function voosNoAr(s) {
-    const list = OPS.date === s ? OPS.voos.filter(v => v.data === s && v.acionamento && !['FINALIZADO', 'CANCELADO'].includes(v.status)) : [];
+    const list = OPS.date === s ? OPS.voos.filter(v => v.data === s && v.acionamento && v.status === 'VOANDO') : [];
     if (!list.length) return '';
     const linhas = list.map(v => {
       const min = PROD_MIN[v.produto] || 30;
@@ -795,9 +795,11 @@
       const sync = () => { const f = F(); f.hora = form.hora.value; f.pax = Math.max(0, +form.pax.value || 0); f.status = form.status.value; f.obs = form.obs.value; f.obsTv = form.obsTv.checked; f.embarque = form.embarque.value; f.acionamento = form.acionamento.value; };
       const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
       // acionamento informado: o voo passa a VOANDO (o servidor faz o mesmo ao salvar)
-      const voando = f => { if (f.acionamento && ['A CONFIRMAR', 'CONFIRMADO', 'ATRASADO', 'EMBARCANDO'].includes(f.status)) f.status = 'VOANDO'; };
+      const voando = f => { if (f.acionamento && ['A CONFIRMAR', 'CONFIRMADO', 'ATRASADO', 'EMBARCANDO'].includes(f.status)) f.status = 'VOANDO'; else if (!f.acionamento && f.status === 'VOANDO') f.status = 'EMBARCANDO'; };
       form.querySelectorAll('[data-acion]').forEach(b => b.onclick = () => { sync(); F().acionamento = b.dataset.acion === 'agora' ? hm(new Date(agoraSrv())) : ''; voando(F()); render(); });
       form.acionamento.onchange = () => { sync(); voando(F()); form.status.value = F().status; };
+      // status voltou para antes do voo (ex.: parou o motor): o acionamento antigo sai junto
+      form.status.onchange = () => { if (form.acionamento.value && ['A CONFIRMAR', 'CONFIRMADO', 'ATRASADO', 'EMBARCANDO'].includes(form.status.value)) { form.acionamento.value = ''; sync(); toast('Horário de acionamento apagado'); } };
       form.querySelectorAll('[data-emb]').forEach(b => b.onclick = () => { sync(); const f = F(), n = +b.dataset.emb;
         if (n && !f.hora) return toast('Informe o horário do voo primeiro');
         if (!n) f.embarque = ''; else { const [h, m] = f.hora.split(':').map(Number), t = (h * 60 + m - n + 1440) % 1440; f.embarque = `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; }
