@@ -729,6 +729,98 @@
             ${edit ? '<button type="button" class="btn" data-cancel style="width:100%;justify-content:center;margin-top:8px">Cancelar edição</button>' : ''}
           </form>`;
   }
+  // ---------- Horários do Rezdy aguardando aprovação ----------
+  // O servidor lê o Rezdy (só leitura, sem nomes). Nada entra na Programação sozinho: o operador aprova,
+  // o voo nasce CONFIRMADO e aparece no painel de status. Horário já ocupado (importado ou manual) não repete.
+  const REZ = { data: null, pedido: null, slots: [], em: null, erro: null, exemplo: false, ocupado: false, vazios: false, cor: {} };
+  async function loadRezdy(data, forcar) {
+    REZ.pedido = data; REZ.erro = null;
+    let d = null, falha = null;
+    try { d = await api(`/rezdy-slots?data=${data}${forcar ? '&forcar=1' : ''}`); }
+    catch (e) { falha = e; }
+    if (REZ.pedido !== data) return; // trocou de dia enquanto buscava
+    // só na prévia do GitHub: sem integração no servidor de testes, usa horários fictícios (rezdy_exemplo.js)
+    REZ.exemplo = !!(falha && window.REZDY_EXEMPLO && [404, 503].includes(falha.status));
+    if (REZ.data !== data) REZ.cor = {};
+    Object.assign(REZ, { data, pedido: null, slots: d ? d.slots : REZ.exemplo ? window.REZDY_EXEMPLO : [], em: d ? d.em : null, erro: falha && !REZ.exemplo ? falha.message : null });
+    render();
+  }
+  // voo da Programação que já ocupa o horário (o cancelado só conta se veio deste mesmo horário do Rezdy)
+  const vooDoSlot = (s, voos) => voos.find(v => v.rezdy === s.chave) || voos.find(v => v.hora === s.hora && v.status !== 'CANCELADO');
+  const slotPassou = s => Date.parse(`${progDate}T${s.hora}:00-03:00`) < agoraSrv();
+  // sugestão de pulseira: a próxima do rodízio que não esteja no voo anterior nem no seguinte
+  const RODIZIO = ['BRANCA', 'AMARELA', 'VERDE', 'PRETA', 'AZUL'];
+  function sugerePulseiras(pend, voos) {
+    const linha = [...voos.filter(v => v.status !== 'CANCELADO').map(v => ({ hora: v.hora, cor: v.pulseira })), ...pend.map(s => ({ hora: s.hora, s, cor: REZ.cor[s.chave] || null }))].sort((a, b) => a.hora.localeCompare(b.hora));
+    let k = 0;
+    linha.forEach((x, i) => {
+      if (x.cor) { k = RODIZIO.indexOf(x.cor) + 1; return; }
+      const viz = [linha[i - 1]?.cor, linha[i + 1]?.cor];
+      for (let n = 0; n < RODIZIO.length; n++) { const c = RODIZIO[(k + n) % RODIZIO.length]; if (!viz.includes(c)) { x.cor = c; k = RODIZIO.indexOf(c) + 1; break; } }
+    });
+    return Object.fromEntries(linha.filter(x => x.s).map(x => [x.s.chave, x.cor]));
+  }
+  function rezdyListas(voos) {
+    const novos = REZ.slots.filter(s => !vooDoSlot(s, voos));
+    const pend = novos.filter(s => s.pax > 0), vazios = novos.filter(s => !s.pax);
+    // dois produtos do Rezdy no mesmo horário: "Aprovar todos" não escolhe por você
+    const conflito = s => pend.some(o => o !== s && o.hora === s.hora);
+    return { pend, vazios, conflito, emLote: pend.filter(s => s.produto && !conflito(s) && !slotPassou(s)), feitos: REZ.slots.filter(s => s.pax > 0 && vooDoSlot(s, voos)) };
+  }
+  function rezdyCard(voos) {
+    if (!pode('voo')) return '';
+    if (REZ.data !== progDate && REZ.pedido !== progDate) loadRezdy(progDate);
+    const pronto = REZ.data === progDate && OPS.date === progDate, dis = REZ.ocupado ? 'disabled' : '';
+    const { pend, vazios, conflito, emLote, feitos } = pronto ? rezdyListas(voos) : { pend: [], vazios: [], emLote: [], feitos: [] };
+    const visiveis = REZ.vazios ? [...pend, ...vazios].sort((a, b) => a.chave.localeCompare(b.chave)) : pend;
+    const cores = sugerePulseiras(visiveis, voos);
+    const linha = s => `<div class="item rez-item">
+        <span class="f-time">${esc(s.hora)}</span>
+        <div class="grow"><div class="title">${s.pax ? `${s.pax} PAX` : 'Sem reservas'}${s.vagas ? ` <span class="muted small">de ${s.vagas} vagas</span>` : ''}</div>
+          <div class="meta">${esc(s.nome)} · ${esc(s.tipo)}${slotPassou(s) ? ' · <b>horário já passou</b>' : ''}${conflito(s) ? ' · <b class="rez-alerta">outro produto no mesmo horário: só um pode ser aprovado</b>' : ''}</div></div>
+        ${s.produto ? `<span class="swatch" style="background:${FITAS[cores[s.chave]]}"></span><select class="input rez-cor" data-rezcor="${esc(s.chave)}" aria-label="Pulseira do voo das ${esc(s.hora)}">${Object.keys(FITAS).map(k => `<option ${k === cores[s.chave] ? 'selected' : ''}>${k}</option>`).join('')}</select>
+        <button class="btn primary" data-rezok="${esc(s.chave)}" ${dis}>${icon('check')} Aprovar</button>` : '<span class="muted small">Produto sem equivalente aqui: cadastre manualmente</span>'}</div>`;
+    const dif = feitos.map(s => ({ s, v: vooDoSlot(s, voos) })).filter(({ s, v }) => v.status !== 'CANCELADO' && v.status !== 'FINALIZADO' && v.pax !== s.pax);
+    return `<div class="section-title" style="margin-top:0">Horários do Rezdy · aguardando aprovação <span>${pronto && !REZ.erro ? `${pend.length} para aprovar · ${feitos.length} já na programação` : ''}</span></div>
+      <div class="list rez-list">
+        ${REZ.exemplo && pronto ? '<div class="rez-nota rez-exemplo"><b>DADOS DE EXEMPLO.</b> Esta prévia ainda não lê o Rezdy: os horários abaixo são fictícios, só para testar a aprovação.</div>' : ''}
+        ${!pronto ? '<div class="rez-nota muted">Buscando os horários do dia…</div>' : REZ.erro ? `<div class="rez-nota rez-alerta">${esc(REZ.erro)}</div>`
+          : visiveis.length ? visiveis.map(linha).join('') : `<div class="rez-nota muted">${feitos.length ? 'Tudo certo: todos os horários com reserva já estão na programação.' : 'Nenhum horário com reserva neste dia.'}</div>`}
+        ${dif.length ? `<div class="rez-nota"><b>PAX diferente do Rezdy:</b> ${dif.map(({ s, v }) => `${esc(v.hora)} (aqui ${v.pax}, Rezdy ${s.pax})`).join(' · ')}</div>` : ''}
+        <div class="rez-pe">${emLote.length > 1 ? `<button class="btn primary" id="rezTodos" ${dis}>${icon('check')} Aprovar todos (${emLote.length})</button>` : ''}
+          <button class="btn" id="rezAtual" ${REZ.pedido ? 'disabled' : ''}>Atualizar</button>
+          ${vazios.length ? `<button class="btn" id="rezVazios">${REZ.vazios ? 'Ocultar' : 'Mostrar'} horários sem reserva (${vazios.length})</button>` : ''}</div>
+      </div><div style="height:24px"></div>`;
+  }
+  const vooDeSlot = (s, cor) => ({ data: REZ.data, hora: s.hora, pax: s.pax, pulseira: cor, produto: s.produto, tipo: s.tipo, status: 'CONFIRMADO', obs: '', obsTv: false, embarque: '', acionamento: '', rezdy: s.chave });
+  async function aprovarSlots(slots, cores) {
+    if (REZ.ocupado || !slots.length) return;
+    const data = REZ.data; let ok = 0; const erros = [];
+    REZ.ocupado = true; render();
+    try {
+      // confere o servidor de novo antes de gravar: outra pessoa pode ter cadastrado o horário
+      const voos = (await api(`/estado?de=${data}`)).voos;
+      for (const s of slots) {
+        if (vooDoSlot(s, voos)) { erros.push(`${s.hora} já está na programação`); continue; }
+        const voo = { ...vooDeSlot(s, cores[s.chave]), data };
+        try { await api('/acao', { method: 'POST', body: JSON.stringify({ tipo: 'criar_voo', voo }) }); voos.push(voo); ok++; }
+        catch (e) { erros.push(e.message); if (e.status === 401) break; }
+      }
+    } catch (e) { erros.push(e.message); }
+    REZ.ocupado = false;
+    await loadOps(progDate, true); await loadCiclos(true); render();
+    toast([ok ? `${ok} voo${ok > 1 ? 's aprovados' : ' aprovado'} e no painel de status` : '', ...erros].filter(Boolean).join(' · '));
+  }
+  function bindRezdy(root) {
+    const voos = OPS.date === progDate ? OPS.voos : [];
+    // a cor vale como está na tela, mesmo que a sugestão mude depois
+    const cores = () => Object.fromEntries([...root.querySelectorAll('[data-rezcor]')].map(x => [x.dataset.rezcor, x.value]));
+    root.querySelectorAll('[data-rezcor]').forEach(x => x.onchange = () => { REZ.cor[x.dataset.rezcor] = x.value; render(); });
+    root.querySelectorAll('[data-rezok]').forEach(b => b.onclick = () => aprovarSlots(REZ.slots.filter(s => s.chave === b.dataset.rezok), cores()));
+    const t = root.querySelector('#rezTodos'); if (t) t.onclick = () => aprovarSlots(rezdyListas(voos).emLote, cores());
+    const a = root.querySelector('#rezAtual'); if (a) a.onclick = () => { loadRezdy(progDate, true); render(); };
+    const z = root.querySelector('#rezVazios'); if (z) z.onclick = () => { REZ.vazios = !REZ.vazios; render(); };
+  }
   function pageProgramacao() {
     if (OPS.date !== progDate && OPS.pedido !== progDate) { OPS.pedido = progDate; loadOps(progDate, true).then(() => { OPS.pedido = null; render(); }); }
     const list = OPS.date === progDate ? OPS.voos.slice() : [];
@@ -747,7 +839,7 @@
             <div class="small muted" style="margin-top:6px">Aparece no pé da TV até ser removida. Em inglês e espanhol, é traduzida automaticamente.</div>
             <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" id="saveNota">Salvar nota</button>${OPS.config.notaTv ? '<button class="btn" id="delNota">Remover nota</button>' : ''}</div></div>` : ''}
         </div>
-        <div><div class="section-title" style="margin-top:0">Voos programados · ${br(progDate)} <span>${list.length} voo${list.length === 1 ? '' : 's'} · ${list.reduce((a, v) => a + v.pax, 0)} PAX</span></div>
+        <div>${rezdyCard(list)}<div class="section-title" style="margin-top:0">Voos programados · ${br(progDate)} <span>${list.length} voo${list.length === 1 ? '' : 's'} · ${list.reduce((a, v) => a + v.pax, 0)} PAX</span></div>
           ${list.length ? `<div class="list">${list.map(v => progEdit === v.id && progEditForm ? `<div class="item item-edit" id="edit-${esc(v.id)}"><div class="edit-head"><span class="f-time">${esc(v.hora)}</span><b>Editando voo</b><span class="muted small">${esc(PRODUTOS[v.produto])}</span></div>${flightFormHtml(progEditForm, true)}</div>` : `<div class="item" style="flex-wrap:wrap">
               <span class="f-time">${v.hora}</span>
               <div class="grow"><div class="title" style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:${FITAS[v.pulseira]}"></span>${v.pulseira}</div>
@@ -784,6 +876,7 @@
         <textarea class="input pax-obs" name="obs" rows="1" maxlength="500" placeholder="Comentário (opcional)"></textarea></form></div>`;
   }
   function bindProgramacao(root) {
+    bindRezdy(root);
     const oi = root.querySelector('#opIn'); if (oi) oi.onclick = () => loginModal();
     const oo = root.querySelector('#opOut'); if (oo) oo.onclick = logoutOp;
     root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { progDate = addDays(progDate, +b.dataset.nav); render(); });
@@ -809,6 +902,9 @@
       form.onsubmit = async e => {
         e.preventDefault(); sync(); const f = F();
         if (!f.hora) return toast('Informe o horário');
+        const rep = OPS.voos.find(v => v.id !== (edit ? progEdit : null) && v.data === progDate && v.hora === f.hora && v.status !== 'CANCELADO');
+        const orig = edit && OPS.voos.find(v => v.id === progEdit);
+        if (rep && f.status !== 'CANCELADO' && (!orig || orig.hora !== f.hora || orig.status === 'CANCELADO')) return toast(`Já existe um voo às ${f.hora} neste dia`);
         const r = edit
           ? await acaoOps({ tipo: 'editar_voo', id: progEdit, mudancas: { ...f, pax: +f.pax } }, 'Voo atualizado')
           : await acaoOps({ tipo: 'criar_voo', voo: { ...f, data: progDate, pax: +f.pax } }, 'Voo cadastrado');
