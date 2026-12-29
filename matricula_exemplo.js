@@ -1,22 +1,21 @@
-// SÓ NA PRÉVIA DO GITHUB: o servidor de testes ainda não grava a matrícula da aeronave, então ela fica
-// guardada NESTE navegador (Programação, Dashboard e TV abertos aqui). Com o servidor atualizado, vale o que ele devolver.
+// SÓ NA PRÉVIA DO GITHUB: matrículas FICTÍCIAS para os 6 voos de teste de 29/12/2026.
+// Uma matrícula digitada na Programação (gravada no servidor de testes) vale mais que a de exemplo.
 (() => {
-  const K = 'vr-previa-matriculas', real = window.fetch.bind(window);
-  const ler = () => { try { return JSON.parse(localStorage.getItem(K) || '{}'); } catch (e) { return {}; } };
-  window.fetch = async (url, o = {}) => {
-    const r = await real(url, o), u = String(url);
-    if (!r.ok || !/\/api\/(estado|acao)/.test(u)) return r;
+  const EXEMPLO = {
+    '8FSY3j0q': 'PR-VRA', // 14:15
+    '5LzGFz1D': 'PR-VRB', // 16:15
+    'ktk8xYuW': 'PR-VRC', // 17:00
+    'qLMhL0kY': 'PR-VRD', // 17:05
+    'iY1C54-9': 'PR-VRE', // 17:15
+    '5EdJk4fv': 'PR-VRF'  // 17:45
+  };
+  const real = window.fetch.bind(window);
+  window.fetch = async (url, o) => {
+    const r = await real(url, o);
+    if (!r.ok || !/\/api\/estado/.test(String(url))) return r;
     const d = await r.clone().json().catch(() => null);
-    if (!d) return r;
-    if (u.includes('/acao')) {
-      let b = {}; try { b = JSON.parse(o.body); } catch (e) { /* */ }
-      const m = (b.voo || b.mudancas || {}).matricula, id = b.id || (d.resultado && d.resultado.id);
-      if (m !== undefined && id) { const t = ler(); if (m) t[id] = m; else delete t[id]; try { localStorage.setItem(K, JSON.stringify(t)); } catch (e) { /* */ } }
-      return r;
-    }
-    if (!Array.isArray(d.voos)) return r;
-    const t = ler();
-    d.voos.forEach(v => { if (v.matricula === undefined && t[v.id]) v.matricula = t[v.id]; });
+    if (!d || !Array.isArray(d.voos)) return r;
+    d.voos.forEach(v => { if (!v.matricula && EXEMPLO[v.id]) v.matricula = EXEMPLO[v.id]; });
     return new Response(JSON.stringify(d), { status: r.status, headers: { 'Content-Type': 'application/json' } });
   };
 })();
