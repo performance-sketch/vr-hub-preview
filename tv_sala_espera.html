@@ -18,6 +18,8 @@ header{height:250px;padding:56px 64px 0;display:flex;justify-content:space-betwe
 .voo{flex:none;min-height:0;display:grid;grid-template-columns:214px minmax(0,1fr) auto;column-gap:14px;align-items:center;padding:0 24px;border-radius:28px;background:rgba(255,255,255,.045);position:relative;transition:background .4s,transform .4s;animation:entra .5s ease both}
 .voo .hora{font-size:84px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
 .voo.compacto .hora{font-size:64px}
+.voo .mat{display:block;margin-top:8px;font-size:20px;font-weight:500;letter-spacing:.06em;line-height:1;color:#86868b} /* matrícula da aeronave, bem pequena sob o horário */
+.voo.compacto .mat{font-size:17px;margin-top:6px}
 .voo .prod{font-size:38px;font-weight:600;line-height:1.15;letter-spacing:0;color:#c7c7cc} /* produto discreto; a pulseira é o destaque */
 /* produto 2x: ocupa a largura toda na 1ª linha; status desce para a linha da pulseira */
 .voo{row-gap:6px;padding-top:33px;padding-bottom:33px;max-height:none}
@@ -138,7 +140,7 @@ body.claro{background:radial-gradient(1200px 1000px at 50% 0%,#ffffff 0%,#eceef2
 <div id="alerta" aria-live="assertive"></div>
 <div class="rodape"><span id="rod"></span><span class="bls" id="bls"></span></div>
 <div class="amostra">AO VIVO · PROGRAMAÇÃO</div>
-<script src="assets/ops.js?v=20261104c"></script>
+<script src="matricula_exemplo.js?v=202612291630"></script><script src="assets/ops.js?v=20261104c"></script>
 <script>
 const P=new URLSearchParams(location.search), param=k=>P.get(k);
 // encaixa a tela 1080x1920 na janela (?captura=1 mantém o tamanho original)
@@ -232,7 +234,7 @@ function render(){
  if(!vs.length){el.innerHTML=`<div class="vazio">${OPS.ok||OPS.erro?t.nada:'…'}<small>${OPS.ok?t.nadaSub:''}</small></div>`;return}
  const comp=n>5?' compacto':'';
  el.innerHTML=vs.map(v=>`<div class="voo${comp}${v.status==='CANCELADO'?' cancel':''}${destaque===v.id?' destaque':''}">
-   <div class="hora">${v.hora}</div>
+   <div class="hora">${v.hora}${v.matricula?`<span class="mat">${opsEsc(v.matricula)}</span>`:''}</div>
    <div><div class="prod">${PROD[lang][v.produto]||String(v.produtoNome||'').replace(/\s*min\.?$/i,'')}</div>
      <div class="meta"><span class="bl" style="background:${OPS_PULSEIRAS[v.pulseira]};${v.pulseira==='PRETA'?'box-shadow:0 0 0 2px rgba(255,255,255,.35)':''}"></span><span class="cor">${t.cor[v.pulseira]}${v.tipo==='PRIVADO'?' · '+({pt:'Voo Privado',en:'Private Flight',es:'Vuelo Privado'})[lang]:''}</span>${v.embarque?`<span class="emb">${BOARD_TXT[lang]} <b>${opsEsc(v.embarque)}</b></span>`:''}</div>${v.obsTv&&v.obs?`<div class="obs">${opsEsc(obsIdioma(v.obs))}</div>`:''}</div>
    ${OPS_STATUS_TV.includes(v.status)?`<div class="st" style="color:${OPS_TXT_STATUS[v.status]};background:${OPS_COR_STATUS[v.status]}">${t.st[v.status]}</div>`:'<div></div>'}</div>`).join('');
