@@ -1,13 +1,13 @@
-// SÓ NA PRÉVIA DO GITHUB: matrículas FICTÍCIAS para os 6 voos de teste de 29/12/2026.
-// Uma matrícula digitada na Programação (gravada no servidor de testes) vale mais que a de exemplo.
+// SÓ NA PRÉVIA DO GITHUB: helicópteros da frota distribuídos como EXEMPLO nos 6 voos de teste de 29/12/2026.
+// Um helicóptero escolhido na Programação (gravado no servidor de testes) vale mais que o de exemplo.
 (() => {
   const EXEMPLO = {
-    '8FSY3j0q': 'PR-VRA', // 14:15
-    '5LzGFz1D': 'PR-VRB', // 16:15
-    'ktk8xYuW': 'PR-VRC', // 17:00
-    'qLMhL0kY': 'PR-VRD', // 17:05
-    'iY1C54-9': 'PR-VRE', // 17:15
-    '5EdJk4fv': 'PR-VRF'  // 17:45
+    '8FSY3j0q': 'PS-ERR', // 14:15
+    '5LzGFz1D': 'PT-YHN', // 16:15
+    'ktk8xYuW': 'PR-HHH', // 17:00
+    'qLMhL0kY': 'PT-HQW', // 17:05
+    'iY1C54-9': 'PS-ERR', // 17:15
+    '5EdJk4fv': 'PT-YHN'  // 17:45
   };
   const real = window.fetch.bind(window);
   window.fetch = async (url, o) => {

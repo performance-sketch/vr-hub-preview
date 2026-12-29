@@ -456,9 +456,10 @@
   // Status de Voo: o botão Na TV fica na coluna AVISO, ao lado do sino; embaixo do voo, só o texto da observação
   const tvSino = v => `<button type="button" class="tvsino${v.obsTv ? ' on' : ''}" data-obstv="${v.id}" title="${v.obsTv ? 'Observação na TV. Clique para esconder.' : 'Mostrar a observação na TV'}" aria-label="${v.obsTv ? 'Esconder a observação da TV' : 'Mostrar a observação na TV'}" aria-pressed="${v.obsTv ? 'true' : 'false'}">${icon('tv')}</button>`;
   const obsLinha = v => `<tr class="obs-row"><td colspan="6"><div class="prog-obs"><span class="prog-obs-txt">${esc(v.obs)}</span>${!pode('voo') && v.obsTv ? `<span class="btn tv-obs on" style="cursor:default">${icon('tv')} Na TV</span>` : ''}</div></td></tr>`;
-  // matrícula (prefixo) da aeronave: maiúsculas e com hífen (prabc -> PR-ABC), igual ao servidor
-  const limpaMatricula = m => { const s = String(m ?? '').toUpperCase().replace(/\s+/g, ''); return /^P[A-Z]{4}$/.test(s) ? `${s.slice(0, 2)}-${s.slice(2)}` : s; };
-  const matriculaOk = m => /^([A-Z0-9]{1,3}-?[A-Z0-9]{2,5})?$/.test(limpaMatricula(m));
+  // frota: matrícula gravada no voo -> nome do helicóptero na lista de escolha
+  const FROTA = { 'PS-ERR': 'Long', 'PT-YHN': 'Long 2', 'PR-HHH': 'R44', 'PT-HQW': 'Maricá' };
+  // voo antigo com matrícula fora da lista: ela continua como opção, para não se perder ao salvar
+  const opcoesMatricula = m => `<option value="">Sem helicóptero</option>${[...Object.keys(FROTA), ...(m && !FROTA[m] ? [m] : [])].map(k => `<option value="${esc(k)}" ${k === m ? 'selected' : ''}>${FROTA[k] ? `${FROTA[k]} · ` : ''}${esc(k)}</option>`).join('')}`;
   function flightBoard(s, withFoot) {
     const list = OPS.date === s ? OPS.voos.filter(v => v.data === s) : [];
     const flip = t => `<span class="flip">${[...t].map(c => (c === ':' ? '<i>:</i>' : `<b>${c}</b>`)).join('')}</span>`;
@@ -724,8 +725,8 @@
               <div class="small muted" style="margin-top:4px">Inicia a barra "Voos no ar" do Dashboard; no fim dos ${PROD_MIN[f.produto] || 30} min o voo vira FINALIZADO sozinho.</div></div>
             <div class="field"><label class="f">Produto</label>${seg('produto', Object.entries(PRODUTOS), 1)}</div>
             <div class="field"><label class="f">Fita / pulseira</label>${seg('pulseira', Object.keys(FITAS).map(k => [k, `<span class="swatch" style="background:${FITAS[k]}"></span>${k}`]))}</div>
-            <div class="field"><label class="f">Matrícula da aeronave (opcional) · aparece pequena no painel de status</label>
-              <input class="input in-mat" name="matricula" maxlength="9" autocomplete="off" placeholder="Ex.: PR-ABC" value="${esc(f.matricula || '')}"></div>
+            <div class="field"><label class="f">Helicóptero (opcional) · a matrícula aparece pequena no painel de status</label>
+              <select class="input" name="matricula">${opcoesMatricula(f.matricula)}</select></div>
             <div class="field"><label class="f">Tipo</label>${seg('tipo', [['REGULAR', 'REGULAR'], ['PRIVADO', 'PRIVADO']])}</div>
             <div class="field"><label class="f">Status</label><select class="input" name="status">${STATUS.map(s => `<option ${s === f.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
             <div class="field"><label class="f">Observação (opcional)</label><input class="input" name="obs" maxlength="300" value="${esc(f.obs)}">
@@ -783,7 +784,7 @@
         <span class="f-time">${esc(s.hora)}</span>
         <div class="grow"><div class="title">${s.pax ? `${s.pax} PAX` : 'Sem reservas'}${s.vagas ? ` <span class="muted small">de ${s.vagas} vagas</span>` : ''}</div>
           <div class="meta">${esc(s.nome)} · ${esc(s.tipo)}${slotPassou(s) ? ' · <b>horário já passou</b>' : ''}${conflito(s) ? ' · <b class="rez-alerta">outro produto no mesmo horário: só um pode ser aprovado</b>' : ''}</div>
-          ${s.produto ? `<input class="input in-mat rez-mat" data-rezmat="${esc(s.chave)}" maxlength="9" autocomplete="off" placeholder="Matrícula" value="${esc(REZ.mat[s.chave] || '')}" aria-label="Matrícula da aeronave do voo das ${esc(s.hora)}">` : ''}</div>
+          ${s.produto ? `<select class="input rez-mat" data-rezmat="${esc(s.chave)}" aria-label="Helicóptero do voo das ${esc(s.hora)}">${opcoesMatricula(REZ.mat[s.chave])}</select>` : ''}</div>
         ${s.produto ? `<span class="swatch" style="background:${FITAS[cores[s.chave]]}"></span><select class="input rez-cor" data-rezcor="${esc(s.chave)}" aria-label="Pulseira do voo das ${esc(s.hora)}">${Object.keys(FITAS).map(k => `<option ${k === cores[s.chave] ? 'selected' : ''}>${k}</option>`).join('')}</select>
         <button class="icon-btn" data-rezedit="${esc(s.chave)}" title="Editar antes de aprovar" aria-label="Editar o voo das ${esc(s.hora)} antes de aprovar" ${dis}>${icon('pencil')}</button>
         <button class="btn primary" data-rezok="${esc(s.chave)}" ${dis}>${icon('check')} Aprovar</button>` : `<span class="muted small">Produto sem equivalente aqui</span><button class="btn" data-rezedit="${esc(s.chave)}" ${dis}>${icon('pencil')} Escolher produto</button>`}</div>`;
@@ -799,12 +800,10 @@
           ${vazios.length ? `<button class="btn" id="rezVazios">${REZ.vazios ? 'Ocultar' : 'Mostrar'} horários sem reserva (${vazios.length})</button>` : ''}</div>
       </div><div style="height:24px"></div>`;
   }
-  const vooDeSlot = (s, cor) => ({ data: REZ.data, hora: s.hora, pax: s.pax, pulseira: cor, produto: s.produto, tipo: s.tipo, status: 'CONFIRMADO', obs: '', obsTv: false, embarque: '', acionamento: '', matricula: limpaMatricula(REZ.mat[s.chave]), rezdy: s.chave });
+  const vooDeSlot = (s, cor) => ({ data: REZ.data, hora: s.hora, pax: s.pax, pulseira: cor, produto: s.produto, tipo: s.tipo, status: 'CONFIRMADO', obs: '', obsTv: false, embarque: '', acionamento: '', matricula: REZ.mat[s.chave] || '', rezdy: s.chave });
   // editado: dados do formulário "Ajustar antes de aprovar" (um horário só). Devolve true se algum voo foi criado
   async function aprovarSlots(slots, cores, editado) {
     if (REZ.ocupado || !slots.length) return false;
-    const ruim = !editado && slots.find(s => !matriculaOk(REZ.mat[s.chave]));
-    if (ruim) { toast(`Matrícula inválida no voo das ${ruim.hora} (ex.: PR-ABC)`); return false; }
     const data = REZ.data; let ok = 0; const erros = [];
     REZ.ocupado = true; render();
     try {
@@ -828,7 +827,7 @@
     // a cor vale como está na tela, mesmo que a sugestão mude depois
     const cores = () => Object.fromEntries([...root.querySelectorAll('[data-rezcor]')].map(x => [x.dataset.rezcor, x.value]));
     root.querySelectorAll('[data-rezcor]').forEach(x => x.onchange = () => { REZ.cor[x.dataset.rezcor] = x.value; render(); });
-    root.querySelectorAll('[data-rezmat]').forEach(x => { x.oninput = () => { REZ.mat[x.dataset.rezmat] = x.value; }; x.onchange = () => { x.value = REZ.mat[x.dataset.rezmat] = limpaMatricula(x.value); }; });
+    root.querySelectorAll('[data-rezmat]').forEach(x => { x.onchange = () => { REZ.mat[x.dataset.rezmat] = x.value; }; });
     root.querySelectorAll('[data-rezok]').forEach(b => b.onclick = () => aprovarSlots(REZ.slots.filter(s => s.chave === b.dataset.rezok), cores()));
     root.querySelectorAll('[data-rezedit]').forEach(b => b.onclick = () => {
       const s = REZ.slots.find(x => x.chave === b.dataset.rezedit), { data, rezdy, ...f } = vooDeSlot(s, cores()[s.chave] || 'BRANCA');
@@ -904,8 +903,7 @@
       const edit = form.dataset.ff === 'edit';
       const rez = form.dataset.ff === 'rez'; // horário do Rezdy sendo ajustado antes de aprovar
       const F = () => (rez ? REZ.form : edit ? progEditForm : progForm);
-      const sync = () => { const f = F(); f.hora = form.hora.value; f.pax = Math.max(0, +form.pax.value || 0); f.status = form.status.value; f.obs = form.obs.value; f.obsTv = form.obsTv.checked; f.embarque = form.embarque.value; f.acionamento = form.acionamento.value; f.matricula = limpaMatricula(form.matricula.value); };
-      form.matricula.onchange = () => { form.matricula.value = limpaMatricula(form.matricula.value); };
+      const sync = () => { const f = F(); f.hora = form.hora.value; f.pax = Math.max(0, +form.pax.value || 0); f.status = form.status.value; f.obs = form.obs.value; f.obsTv = form.obsTv.checked; f.embarque = form.embarque.value; f.acionamento = form.acionamento.value; f.matricula = form.matricula.value; };
       const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
       // acionamento informado: o voo passa a VOANDO (o servidor faz o mesmo ao salvar)
       const voando = f => { if (f.acionamento && ['A CONFIRMAR', 'CONFIRMADO', 'ATRASADO', 'EMBARCANDO'].includes(f.status)) f.status = 'VOANDO'; else if (!f.acionamento && f.status === 'VOANDO') f.status = 'EMBARCANDO'; };
@@ -926,7 +924,6 @@
         const orig = edit && OPS.voos.find(v => v.id === progEdit);
         if (rep && f.status !== 'CANCELADO' && (!orig || orig.hora !== f.hora || orig.status === 'CANCELADO')) return toast(`Já existe um voo às ${f.hora} neste dia`);
         if (!f.produto) return toast('Escolha o produto');
-        if (!matriculaOk(f.matricula)) return toast('Matrícula inválida (ex.: PR-ABC)');
         if (rez) return aprovarSlots(REZ.slots.filter(s => s.chave === REZ.edit), {}, { ...f, pax: +f.pax });
         const r = edit
           ? await acaoOps({ tipo: 'editar_voo', id: progEdit, mudancas: { ...f, pax: +f.pax } }, 'Voo atualizado')
