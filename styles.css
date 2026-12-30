@@ -618,3 +618,30 @@ body.tv .tv-main { min-height: calc(100vh - 64px); align-items: start; }
 .rez-alerta { color: var(--red); }
 .rez-pe { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--border); }
 .rez-pe .btn:disabled, .rez-item .btn:disabled { opacity: .5; cursor: default; }
+
+/* ---------- Salas ---------- */
+.sl-cards, .sl-grade { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.sl-card { display: block; color: inherit; text-decoration: none; transition: box-shadow .15s; }
+.sl-card:hover { box-shadow: var(--shadow-l); }
+.sl-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.sl-card h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+.sl-total { margin: 2px 0 12px; color: var(--muted-fg); font-size: 15px; }
+.sl-mini, .sl-linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sl-mini { padding: 7px 0; border-top: 1px solid var(--border); }
+.sl-dir { margin-left: auto; text-align: right; }
+.sl-hora { font-variant-numeric: tabular-nums; }
+.sl-atraso { color: var(--amber); font-weight: 600; }
+.escuro .sl-atraso { color: #ff8a3d; }
+.sl-ultimo { margin-top: 10px; padding: 10px 12px; border-radius: 9px; background: var(--fill); font-size: 13px; overflow-wrap: anywhere; }
+.sl-voo { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; font-size: 15px; }
+.sl-voo .sl-hora { font-size: 24px; line-height: 1.2; }
+.sl-det { margin-top: 4px; color: var(--muted-fg); }
+.sl-det b { color: var(--fg); }
+.sl-mover { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.sl-mover .btn { min-height: 40px; }
+.sl-recado { position: relative; padding: 10px 44px 10px 0; border-bottom: 1px solid var(--border); font-size: 15px; overflow-wrap: anywhere; }
+.sl-recado:last-child { border-bottom: 0; }
+.sl-recado .icon-btn { position: absolute; right: 0; top: 10px; }
+.sl-form { display: flex; gap: 8px; margin-top: 14px; }
+.sl-form .input { flex: 1; min-width: 0; font-size: 16px; }
+.page-head p a[href="#/salas"] { color: var(--accent); }

@@ -110,7 +110,7 @@
       OPS.erro = null;
       if (d.igual) return false;
       if (!d.operador && !window.SEED_DEV) { travar(); return false; }
-      Object.assign(OPS, { date, rev: d.rev, voos: d.voos, config: d.config, avisos: d.avisos, operador: d.operador, hoje: d.hoje });
+      Object.assign(OPS, { date, rev: d.rev, voos: d.voos, config: d.config, avisos: d.avisos, operador: d.operador, hoje: d.hoje, aeronaves: d.aeronaves || {}, salas: d.salas || {} });
       if (d.agora) OPS.relogio = Date.parse(d.agora) - Date.now(); // diferença do relógio deste aparelho para o servidor
       // perfil mudou: quem perdeu o acesso à escala/comissões tem os dados apagados deste aparelho; quem ganhou, recebe
       if (DB && !window.SEED_DEV && (!!DB.restrito === pode('dados'))) { try { localStorage.removeItem(KEY); } catch (e) { /* */ } location.reload(); return false; }
@@ -492,7 +492,7 @@
       const min = PROD_MIN[v.produto] || 30;
       const nome = v.tipo === 'PRIVADO' ? 'PRIVADO ' + min : PROD_CURTO[v.produto];
       return `<div class="noar" data-noar="${inicioVoo(v)}" data-dur="${min * 60000}">
-        <div class="noar-info"><b>Voo das ${esc(v.hora)}</b> · ${esc(nome || '')} · <span class="dot" style="background:${FITAS[v.pulseira]}"></span>${esc(v.pulseira.charAt(0) + v.pulseira.slice(1).toLowerCase())} · ${v.pax} PAX</div>
+        <div class="noar-info"><b>Voo das ${esc(v.hora)}</b> · ${esc(nome || '')} · <span class="dot" style="background:${FITAS[v.pulseira]}"></span>${esc(v.pulseira.charAt(0) + v.pulseira.slice(1).toLowerCase())} · ${v.pax} PAX${v.matricula ? ` · <b class="noar-mat" title="Matrícula da aeronave">${esc(v.matricula)}</b>` : ''}</div>
         <div class="noar-linha">
           <div class="noar-ponta"><span>DEP</span><b>${esc(v.acionamento)}</b></div>
           <div class="noar-trilho">
@@ -699,7 +699,7 @@
   let progDate = today();
   let progEdit = null;
   let progOpen = null; // voo com a lista de PAX aberta
-  const emptyFlight = () => ({ hora: '', pax: 1, pulseira: 'BRANCA', produto: 'DOORS_OFF_30', tipo: 'REGULAR', status: 'A CONFIRMAR', obs: '', obsTv: false, embarque: '', acionamento: '', matricula: '' });
+  const emptyFlight = () => ({ hora: '', pax: 1, pulseira: 'BRANCA', produto: 'DOORS_OFF_30', tipo: 'REGULAR', status: 'A CONFIRMAR', obs: '', obsTv: false, embarque: '', acionamento: '', matricula: '', sala: '' });
   let progForm = emptyFlight();       // novo voo (coluna da esquerda)
   let progEditForm = null;            // voo sendo editado dentro do próprio card
   let notaRascunho = null; // texto da nota de rodapé enquanto é editado (não se perde se a tela atualizar)
@@ -727,6 +727,8 @@
             <div class="field"><label class="f">Fita / pulseira</label>${seg('pulseira', Object.keys(FITAS).map(k => [k, `<span class="swatch" style="background:${FITAS[k]}"></span>${k}`]))}</div>
             <div class="field"><label class="f">Helicóptero (opcional) · a matrícula aparece pequena no painel de status</label>
               <select class="input" name="matricula">${opcoesMatricula(f.matricula)}</select></div>
+            <div class="field"><label class="f">Sala (opcional) · a chamada de embarque da Central preenche sozinha</label>
+              <select class="input" name="sala">${[['', 'Sem sala'], ['1', 'Sala 1'], ['2', 'Sala 2']].map(([k, l]) => `<option value="${k}" ${k === (f.sala || '') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
             <div class="field"><label class="f">Tipo</label>${seg('tipo', [['REGULAR', 'REGULAR'], ['PRIVADO', 'PRIVADO']])}</div>
             <div class="field"><label class="f">Status</label><select class="input" name="status">${STATUS.map(s => `<option ${s === f.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
             <div class="field"><label class="f">Observação (opcional)</label><input class="input" name="obs" maxlength="300" value="${esc(f.obs)}">
@@ -860,7 +862,7 @@
           ${list.length ? `<div class="list">${list.map(v => progEdit === v.id && progEditForm ? `<div class="item item-edit" id="edit-${esc(v.id)}"><div class="edit-head"><span class="f-time">${esc(v.hora)}</span><b>Editando voo</b><span class="muted small">${esc(PRODUTOS[v.produto])}</span></div>${flightFormHtml(progEditForm, true)}</div>` : `<div class="item" style="flex-wrap:wrap">
               <span class="f-time">${v.hora}</span>
               <div class="grow"><div class="title" style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:${FITAS[v.pulseira]}"></span>${v.pulseira}</div>
-                <div class="meta">${v.pax} PAX · ${PRODUTOS[v.produto]} · ${v.tipo}${v.matricula ? ` · ${esc(v.matricula)}` : ''}${v.embarque ? ` · Embarque ${v.embarque}` : ''}</div></div>
+                <div class="meta">${v.pax} PAX · ${PRODUTOS[v.produto]} · ${v.tipo}${v.matricula ? ` · ${esc(v.matricula)}` : ''}${v.embarque ? ` · Embarque ${v.embarque}` : ''}${v.sala ? ` · Sala ${esc(v.sala)}` : ''}</div></div>
               ${badge(v.status)}
               ${pode('voo') ? `<select class="input" style="width:150px" data-status="${v.id}">${STATUS.map(s => `<option ${s === v.status ? 'selected' : ''}>${s}</option>`).join('')}</select>`
                 : pode('pulseira') ? `<select class="input" style="width:130px" data-pulseira="${v.id}" aria-label="Pulseira do voo das ${v.hora}">${Object.keys(FITAS).map(k => `<option value="${k}" ${k === v.pulseira ? 'selected' : ''}>${k}</option>`).join('')}</select>` : ''}
@@ -903,7 +905,7 @@
       const edit = form.dataset.ff === 'edit';
       const rez = form.dataset.ff === 'rez'; // horário do Rezdy sendo ajustado antes de aprovar
       const F = () => (rez ? REZ.form : edit ? progEditForm : progForm);
-      const sync = () => { const f = F(); f.hora = form.hora.value; f.pax = Math.max(0, +form.pax.value || 0); f.status = form.status.value; f.obs = form.obs.value; f.obsTv = form.obsTv.checked; f.embarque = form.embarque.value; f.acionamento = form.acionamento.value; f.matricula = form.matricula.value; };
+      const sync = () => { const f = F(); f.hora = form.hora.value; f.pax = Math.max(0, +form.pax.value || 0); f.status = form.status.value; f.obs = form.obs.value; f.obsTv = form.obsTv.checked; f.embarque = form.embarque.value; f.acionamento = form.acionamento.value; f.matricula = form.matricula.value; f.sala = form.sala.value; };
       const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
       // acionamento informado: o voo passa a VOANDO (o servidor faz o mesmo ao salvar)
       const voando = f => { if (f.acionamento && ['A CONFIRMAR', 'CONFIRMADO', 'ATRASADO', 'EMBARCANDO'].includes(f.status)) f.status = 'VOANDO'; else if (!f.acionamento && f.status === 'VOANDO') f.status = 'EMBARCANDO'; };
@@ -944,7 +946,7 @@
     root.querySelectorAll('[data-paxopen]').forEach(b => b.onclick = () => { progOpen = progOpen === b.dataset.paxopen ? null : b.dataset.paxopen; render(); });
     root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
       const v = OPS.voos.find(x => x.id === b.dataset.edit); progEdit = v.id; progOpen = null;
-      progEditForm = { hora: v.hora, pax: v.pax, pulseira: v.pulseira, produto: v.produto, tipo: v.tipo, status: v.status, obs: v.obs || '', obsTv: !!v.obsTv, embarque: v.embarque || '', acionamento: v.acionamento || '', matricula: v.matricula || '' }; render();
+      progEditForm = { hora: v.hora, pax: v.pax, pulseira: v.pulseira, produto: v.produto, tipo: v.tipo, status: v.status, obs: v.obs || '', obsTv: !!v.obsTv, embarque: v.embarque || '', acionamento: v.acionamento || '', matricula: v.matricula || '', sala: v.sala || '' }; render();
       const card = document.getElementById('edit-' + v.id); if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
@@ -1551,7 +1553,8 @@
   // ---------- Menu lateral (todas as telas internas): Dashboard no topo + grupos em dropdown ----------
   // o Início É o Dashboard; o card "Dashboard" saiu do menu e #/dashboard volta para o início
   const DASH_ICO = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1.5\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1.5\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1.5\"/></svg>";
-  const MENU_GRUPOS = [["telas", "Telas da sala", [["tv_sala_espera.html", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"3\" width=\"12\" height=\"18\" rx=\"2\"/><path d=\"M10 18h4\"/></svg>", "Painel de Status", "TV da Sala de Espera", false, true], ["central_avisos.html", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z\"/><path d=\"M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13\"/></svg>", "Central de Avisos", "Chamada de passageiros por voz", false, true]]], ["operacao", "Operação", [["#/programacao", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"17\" rx=\"2\"/><path d=\"M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7\"/></svg>", "Programação", "Cadastro de voos, PAX e status", false, false], ["#/voos", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/></svg>", "Voos", "Resultados e horas por ciclo", false, false], ["#/escala", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20a6.5 6.5 0 0 1 13 0\"/><circle cx=\"17.5\" cy=\"9\" r=\"2.5\"/><path d=\"M16 14.2a5 5 0 0 1 6 4.8\"/></svg>", "Escala", "Escala mensal e diária da equipe", false, false], ["#/cameras", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h3l2-2.5h6L17 7h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/></svg>", "Câmeras", "Vendas e comissão de GoPro e 360°", false, false]]], ["admin", "Administração", [["#/historico", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path d=\"M3 3v5h5M12 7v5l3 2\"/></svg>", "Histórico", "Quem alterou o quê e quando", true, false], ["#/operadores", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M11 12l8-8M16 7l3 3M14 9l2 2\"/></svg>", "Usuários", "Logins, perfis e permissões", true, false]]]];
+  const SALA_ICO = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M2 21h20M16 8h3a1 1 0 0 1 1 1v12\"/><path d=\"M12 12h.01\"/></svg>";
+  const MENU_GRUPOS = [["salas", "Salas", [["#/salas", SALA_ICO, "Todas as salas", "Onde está cada grupo agora", false, false], ["#/salas/briefing", SALA_ICO, "Briefing", "Sala de briefing", false, false], ["#/salas/espera", SALA_ICO, "Espera", "Sala de espera", false, false], ["#/salas/fora", SALA_ICO, "Fora", "Sala de fora", false, false], ["#/salas/operacao", SALA_ICO, "Operação LNews", "Sala operação LNews", false, false], ["#/salas/pilotos", SALA_ICO, "Pilotos LNews", "Sala pilotos LNews", false, false]]], ["telas", "Telas da sala", [["tv_sala_espera.html", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"3\" width=\"12\" height=\"18\" rx=\"2\"/><path d=\"M10 18h4\"/></svg>", "Painel de Status", "TV da Sala de Espera", false, true], ["central_avisos.html", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z\"/><path d=\"M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13\"/></svg>", "Central de Avisos", "Chamada de passageiros por voz", false, true]]], ["operacao", "Operação", [["operacao_agora.html", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg>", "Operação agora", "Voos no ar, atrasos, aeronaves e salas (celular e tablet)", false, true], ["#/programacao", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"17\" rx=\"2\"/><path d=\"M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7\"/></svg>", "Programação", "Cadastro de voos, PAX e status", false, false], ["#/voos", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/></svg>", "Voos", "Resultados e horas por ciclo", false, false], ["#/escala", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20a6.5 6.5 0 0 1 13 0\"/><circle cx=\"17.5\" cy=\"9\" r=\"2.5\"/><path d=\"M16 14.2a5 5 0 0 1 6 4.8\"/></svg>", "Escala", "Escala mensal e diária da equipe", false, false], ["#/cameras", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h3l2-2.5h6L17 7h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/></svg>", "Câmeras", "Vendas e comissão de GoPro e 360°", false, false]]], ["admin", "Administração", [["#/historico", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path d=\"M3 3v5h5M12 7v5l3 2\"/></svg>", "Histórico", "Quem alterou o quê e quando", true, false], ["#/operadores", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M11 12l8-8M16 7l3 3M14 9l2 2\"/></svg>", "Usuários", "Logins, perfis e permissões", true, false]]]];
   // telas que dependem de permissão (as demais: qualquer usuário logado)
   const PERM_ROTA = { voos: 'registros', escala: 'dados', cameras: 'dados', historico: 'historico', 'central_avisos.html': 'aviso' };
   const podeRota = r => window.SEED_DEV || !PERM_ROTA[r] || pode(PERM_ROTA[r]);
@@ -1587,6 +1590,112 @@
     app.querySelectorAll('.sd-item').forEach(a => a.addEventListener('click', () => { sideAberto = false; }));
   }
 
+  // ---------- Salas: onde está cada grupo e o que está acontecendo em cada lugar ----------
+  // grupo: voos que ainda não decolaram e estão ali (campo interno `local` do voo, não aparece na TV)
+  // operacao: voos no ar + aeronaves; pilotos: próximos voos com aeronave, PAX e onde está o grupo
+  // Para criar outra sala, acrescente aqui e em SALAS_HUB (ops/netlify/functions/api.mjs).
+  const SALAS = [
+    { id: 'briefing', nome: 'Sala de briefing', tipo: 'grupo' },
+    { id: 'espera', nome: 'Sala de espera', tipo: 'grupo' },
+    { id: 'fora', nome: 'Sala de fora', tipo: 'grupo' },
+    { id: 'operacao', nome: 'Sala operação LNews', tipo: 'operacao' },
+    { id: 'pilotos', nome: 'Sala pilotos LNews', tipo: 'pilotos' }
+  ];
+  const LOCAIS = SALAS.filter(s => s.tipo === 'grupo');
+  const nomeLocal = id => (LOCAIS.find(s => s.id === id) || {}).nome || '';
+  const ANTES_VOO = ['A CONFIRMAR', 'CONFIRMADO', 'ATRASADO', 'EMBARCANDO'];
+  const SITUACOES = { pronta: 'Pronta', abastecendo: 'Abastecendo', indisponivel: 'Indisponível' };
+  const voosHoje = () => (OPS.date === today() ? OPS.voos.filter(v => v.data === today()) : []);
+  const aguardando = () => voosHoje().filter(v => ANTES_VOO.includes(v.status)).sort((a, b) => a.hora.localeCompare(b.hora));
+  const voando = () => voosHoje().filter(v => v.status === 'VOANDO');
+  const corNome = c => c.charAt(0) + c.slice(1).toLowerCase();
+  const durTxt = n => (n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${pad(n % 60)}`);
+  const voltaAs = v => (v.acionamento ? somaMin(v.acionamento, PROD_MIN[v.produto] || 30) : '');
+  function tempoVoo(v) {
+    const d = Math.floor((agoraSrv() - Date.parse(`${v.data}T${v.hora}:00-03:00`)) / 60000);
+    return d > 0 ? `<span class="sl-atraso">${durTxt(d)} de atraso</span>` : `<span class="muted">${d === 0 ? 'no horário, agora' : 'em ' + durTxt(-d)}</span>`;
+  }
+  const vooTitulo = v => `<b class="sl-hora">${esc(v.hora)}</b><span class="dot" style="background:${FITAS[v.pulseira]}"></span><span>${corNome(v.pulseira)}</span>`;
+  const vooMini = v => `<div class="sl-mini">${vooTitulo(v)}<span class="sl-dir">${tempoVoo(v)}</span></div>`;
+  function vooSala(v, mostraLocal) {
+    const det = [v.tipo === 'PRIVADO' ? 'PRIVADO ' + PROD_MIN[v.produto] : PROD_CURTO[v.produto], `${v.pax} PAX`, v.matricula ? `${FROTA[v.matricula] ? FROTA[v.matricula] + ' ' : ''}${v.matricula}` : 'Sem aeronave definida', v.embarque ? `Embarque ${v.embarque}` : ''];
+    const mover = pode('pulseira') ? `<div class="sl-mover"><span class="muted small">${v.local ? 'Mover para' : 'Está em'}</span>${LOCAIS.filter(s => s.id !== v.local).map(s => `<button type="button" class="btn" data-mover="${esc(v.id)}|${s.id}">${s.nome.replace('Sala de ', '').replace(/^./, c => c.toUpperCase())}</button>`).join('')}</div>` : '';
+    return `<div class="sl-voo"><div class="sl-linha">${vooTitulo(v)}<span class="sl-dir">${badge(v.status)}</span></div>
+      <div>${tempoVoo(v)}</div><div class="sl-det">${det.filter(Boolean).map(esc).join(' · ')}</div>
+      ${mostraLocal ? `<div class="sl-det">Grupo: <b>${v.local ? esc(nomeLocal(v.local)) : 'local não informado'}</b></div>` : ''}${mostraLocal === 'ver' ? '' : mover}</div>`;
+  }
+  const vooAr = v => `<div class="sl-voo"><div class="sl-linha">${vooTitulo(v)}<span class="sl-dir"><b>${esc(v.matricula || 'Sem matrícula')}</b></span></div>
+    <div class="sl-det">${v.pax} PAX${v.acionamento ? ` · Saiu às ${esc(v.acionamento)} · <b>volta às ${voltaAs(v)}</b>` : ''}</div></div>`;
+  function aeronaveSala(m) {
+    const ar = voando().find(v => v.matricula === m), a = (OPS.aeronaves || {})[m] || { situacao: 'pronta' };
+    const min = a.em && a.situacao !== 'pronta' ? ` há ${durTxt(Math.max(0, Math.floor((agoraSrv() - Date.parse(a.em)) / 60000)))}` : '';
+    return `<div class="sl-voo"><div class="sl-linha"><b>${esc(FROTA[m] || m)}</b><span class="muted">${esc(m)}</span><span class="sl-dir">${ar ? `<b>No ar${ar.acionamento ? `, volta às ${voltaAs(ar)}` : ''}</b>` : `<b class="${a.situacao === 'pronta' ? '' : 'sl-atraso'}">${SITUACOES[a.situacao]}${min}</b>`}</span></div>
+      ${!ar && pode('voo') ? `<div class="sl-mover">${Object.entries(SITUACOES).map(([k, l]) => `<button type="button" class="btn${k === a.situacao ? ' primary' : ''}" aria-pressed="${k === a.situacao}" data-aero="${esc(m)}|${k}">${l}</button>`).join('')}</div>` : ''}</div>`;
+  }
+  const frotaHoje = () => [...new Set([...Object.keys(FROTA), ...voosHoje().map(v => v.matricula).filter(Boolean)])];
+  const recadosDe = id => ((OPS.salas || {})[id] || {}).recados || [];
+  const horaDe = em => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(em));
+  const blocoSala = (t, itens, vazio) => `<div class="section-title">${t}</div>${itens.length ? `<div class="sl-grade">${itens.join('')}</div>` : `<p class="muted">${vazio}</p>`}`;
+
+  function resumoSala(s) {
+    if (s.tipo === 'grupo') {
+      const l = aguardando().filter(v => v.local === s.id);
+      return [l.length ? `${l.length} ${l.length === 1 ? 'grupo' : 'grupos'} · ${l.reduce((a, v) => a + v.pax, 0)} PAX` : 'Vazia', l.map(vooMini).join('')];
+    }
+    if (s.tipo === 'operacao') {
+      const ar = voando(), fora = frotaHoje().filter(m => !ar.some(v => v.matricula === m) && ((OPS.aeronaves || {})[m] || {}).situacao && OPS.aeronaves[m].situacao !== 'pronta');
+      return [ar.length ? `${ar.length} no ar` : 'Nenhum voo no ar', ar.map(v => `<div class="sl-mini">${vooTitulo(v)}<span class="sl-dir muted">${v.acionamento ? 'volta às ' + voltaAs(v) : ''}</span></div>`).join('') + fora.map(m => `<div class="sl-mini"><b>${esc(FROTA[m] || m)}</b><span class="sl-dir sl-atraso">${SITUACOES[OPS.aeronaves[m].situacao]}</span></div>`).join('')];
+    }
+    const p = aguardando();
+    return [p.length ? `${p.length} ${p.length === 1 ? 'voo' : 'voos'} pela frente` : 'Sem próximos voos', p.slice(0, 3).map(v => `<div class="sl-mini">${vooTitulo(v)}<span class="sl-dir muted">${esc(v.matricula || 'sem aeronave')}</span></div>`).join('')];
+  }
+  function salasVivo() {
+    const id = route().split('/')[1], s = SALAS.find(x => x.id === id);
+    const semConexao = OPS.erro ? '<p class="sl-atraso">Sem conexão com o servidor. As informações podem estar desatualizadas.</p>' : '';
+    if (!s) {
+      const sem = aguardando().filter(v => !v.local);
+      return `${semConexao}<div class="sl-cards">${SALAS.map(x => { const [t, corpo] = resumoSala(x), r = recadosDe(x.id).slice(-1)[0];
+        return `<a class="card pad sl-card" href="#/salas/${x.id}"><h2>${x.nome}</h2><div class="sl-total">${t}</div>${corpo}${r ? `<div class="sl-ultimo"><b>${esc(r.por)}</b> ${horaDe(r.em)}<br>${esc(r.texto)}</div>` : ''}</a>`; }).join('')}</div>
+        ${sem.length ? blocoSala('Grupos sem local informado', sem.map(v => vooSala(v)), '') : ''}`;
+    }
+    let corpo;
+    if (s.tipo === 'grupo') {
+      const aqui = aguardando().filter(v => v.local === s.id), outros = aguardando().filter(v => v.local !== s.id);
+      corpo = blocoSala('Aqui agora', aqui.map(v => vooSala(v)), 'Nenhum grupo nesta sala.') + blocoSala('Outros grupos', outros.map(v => vooSala(v, true)), 'Nenhum outro grupo aguardando.');
+    } else if (s.tipo === 'operacao') corpo = blocoSala('No ar', voando().map(vooAr), 'Nenhum voo no ar.') + blocoSala('Aeronaves', frotaHoje().map(aeronaveSala), '') + blocoSala('Próximos voos', aguardando().map(v => vooSala(v, 'ver')), 'Nenhum voo aguardando.');
+    else corpo = blocoSala('Próximos voos', aguardando().map(v => vooSala(v, 'ver')), 'Nenhum voo aguardando.') + blocoSala('No ar', voando().map(vooAr), 'Nenhum voo no ar.');
+    const rec = recadosDe(s.id);
+    return `${semConexao}${corpo}<div class="section-title">Recados de hoje</div>${rec.length ? `<div class="card pad sl-recados">${rec.map(r => `<div class="sl-recado"><div><b>${esc(r.por)}</b> <span class="muted small">${horaDe(r.em)}</span></div><div>${esc(r.texto)}</div>${r.porId === (OPS.operador || {}).id || pode('usuarios') ? `<button type="button" class="icon-btn" data-recdel="${esc(r.id)}" title="Apagar recado" aria-label="Apagar recado">${icon('trash')}</button>` : ''}</div>`).join('')}</div>` : '<p class="muted">Nenhum recado ainda.</p>'}`;
+  }
+  const salaRascunho = {}; // recado digitado e ainda não enviado, por sala
+  function pageSalas() {
+    const s = SALAS.find(x => x.id === route().split('/')[1]);
+    return `<div class="page-head"><div><h1>${s ? s.nome : 'Salas'}</h1><p>${s ? '<a href="#/salas">Ver todas as salas</a>' : 'Onde está cada grupo e o que está acontecendo em cada lugar, agora.'}</p></div></div>
+      <div id="salasVivo">${salasVivo()}</div>
+      ${s ? `<form id="salaForm" class="sl-form"><input class="input" name="texto" maxlength="300" autocomplete="off" aria-label="Recado para a ${s.nome}" placeholder="Escreva um recado para esta sala" value="${esc(salaRascunho[s.id] || '')}"><button class="btn primary">Enviar</button></form>` : ''}`;
+  }
+  function bindSalasVivo() {
+    const el = document.getElementById('salasVivo'), id = route().split('/')[1]; if (!el) return;
+    const liga = (attr, fn) => el.querySelectorAll(`[data-${attr}]`).forEach(b => b.onclick = async () => { b.disabled = true; await fn(b.dataset[attr].split('|')); b.disabled = false; });
+    liga('mover', ([voo, local]) => acaoOps({ tipo: 'editar_voo', id: voo, mudancas: { local } }, `Grupo em: ${nomeLocal(local)}`));
+    liga('aero', ([matricula, situacao]) => acaoOps({ tipo: 'aeronave', matricula, situacao }, `${FROTA[matricula] || matricula}: ${SITUACOES[situacao].toLowerCase()}`));
+    liga('recdel', ([recado]) => confirm('Apagar este recado?') && acaoOps({ tipo: 'sala_recado_excluir', sala: id, recado }, 'Recado apagado'));
+  }
+  // atualiza só as informações da sala: quem está digitando um recado não perde o texto nem o teclado
+  function atualizaSalas() { const el = document.getElementById('salasVivo'); if (el) { el.innerHTML = salasVivo(); bindSalasVivo(); } }
+  function bindSalas(app) {
+    bindSalasVivo();
+    const f = app.querySelector('#salaForm'), id = route().split('/')[1]; if (!f) return;
+    f.texto.oninput = () => { salaRascunho[id] = f.texto.value; };
+    f.onsubmit = async e => {
+      e.preventDefault(); const texto = f.texto.value.trim(), b = f.querySelector('button'); if (!texto || b.disabled) return;
+      b.disabled = true; salaRascunho[id] = '';
+      const r = await acaoOps({ tipo: 'sala_recado', sala: id, texto }, 'Recado enviado');
+      if (!r) { salaRascunho[id] = texto; b.disabled = false; return; }
+      const n = document.querySelector('#salaForm [name=texto]'); if (n) n.focus();
+    };
+  }
+
   // ---------- Router ----------
   const PAGES = {
     '': [pageDashboard, bindDashboard, 'Dashboard · VERTICAL RIO'],
@@ -1596,8 +1705,10 @@
     cameras: [pageCameras, bindCameras, 'Câmeras · VERTICAL RIO'],
     historico: [pageHistorico, bindHistorico, 'Histórico · VERTICAL RIO'],
     operadores: [pageOperadores, bindOperadores, 'Operadores · VERTICAL RIO'],
-    painel: [pagePainel, null, 'Dashboard · VERTICAL RIO']
+    painel: [pagePainel, null, 'Dashboard · VERTICAL RIO'],
+    salas: [pageSalas, bindSalas, 'Salas · VERTICAL RIO']
   };
+  SALAS.forEach(s => { PAGES['salas/' + s.id] = [pageSalas, bindSalas, `${s.nome} · VERTICAL RIO`]; });
   // #/dashboard (endereço antigo) = início
   function route() { const r = location.hash.replace(/^#\/?/, '').split('?')[0]; return PAGES[r] ? r : ''; }
   function render() {
@@ -1627,7 +1738,7 @@
       const n = new Date(), t = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
       document.querySelectorAll('[data-clock]').forEach(el => el.textContent = t);
       tickVoosNoAr();
-      if (t !== lastMin) { if (lastMin && (route() === 'painel' || route() === '') && !document.querySelector('.overlay') && !(document.activeElement && document.activeElement.matches('input,select,textarea'))) render(); lastMin = t; }
+      if (t !== lastMin) { if (lastMin && route().startsWith('salas')) atualizaSalas(); if (lastMin && (route() === 'painel' || route() === '') && !document.querySelector('.overlay') && !(document.activeElement && document.activeElement.matches('input,select,textarea'))) render(); lastMin = t; }
     }, 1000);
     lastRoute = route();
     render();
@@ -1642,6 +1753,7 @@
       const a = await loadOps(r === 'programacao' ? progDate : today());
       const b = await loadCiclos();
       const busy = document.querySelector('.overlay') || (document.activeElement && document.activeElement.matches('input,select,textarea'));
+      if ((a || b) && r.startsWith('salas') && busy) atualizaSalas();
       if (a || b || pendente) { if (busy) pendente = true; else { pendente = false; render(); } }
     };
     setInterval(atualiza, 5000);

@@ -1,0 +1,136 @@
+<!doctype html><html lang="pt-BR"><head><meta name="robots" content="noindex, nofollow"><meta charset="utf-8"><title>Vertical Rio Hub | Operação agora</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0e0e10">
+<link rel="stylesheet" href="assets/base.css">
+<style>
+/* celular no bolso, tablet dos pistas e tablet na porta da sala (?sala=1 ou ?sala=2) */
+html,body{width:auto;height:auto;min-height:100dvh;overflow-x:hidden;overflow-y:auto}
+body{background:#0e0e10;color:#f5f5f7;-webkit-text-size-adjust:100%}
+main{max-width:1180px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+.topo{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.placa-logo{background:none;padding:0}.placa-logo img{height:32px;filter:brightness(0) invert(1)}
+.rel{margin-left:auto;font-size:34px;font-weight:600;font-variant-numeric:tabular-nums}
+.barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.barra a,.bt{min-height:44px;padding:0 16px;display:inline-flex;align-items:center;border:0;border-radius:12px;background:#1c1c1e;color:#f5f5f7;font:600 15px inherit;font-family:inherit;text-decoration:none;cursor:pointer}
+.barra a.on{background:#f5f5f7;color:#141213}
+.barra .quem{margin-left:auto;color:#a1a1a6;font-size:14px}
+.bt:disabled{opacity:.5}
+a:focus-visible,button:focus-visible{outline:3px solid #f5c400;outline-offset:2px}
+.msg{margin-top:14px;padding:12px 16px;border-radius:12px;background:#3a2a00;color:#ffd666;font-size:15px;line-height:1.4}
+.msg[hidden]{display:none}
+h1{font-size:19px;font-weight:700;margin:26px 0 10px}
+.grade{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.c{background:#1c1c1e;border-radius:16px;padding:16px}
+.l{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hora{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.dir{margin-left:auto;text-align:right}
+.st{font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;white-space:nowrap}
+.pul{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.pul i{width:30px;height:18px;border-radius:5px;box-shadow:0 0 0 1.5px rgba(255,255,255,.35)}
+.d{margin-top:10px;font-size:16px;color:#d1d1d6;line-height:1.45}
+.d b{color:#f5f5f7}
+.tempo{margin-top:10px;font-size:18px;font-weight:700}
+.atraso{color:#ff9f5a}.normal{color:#a1a1a6}.alerta{color:#ffd666}
+.trilho{height:8px;border-radius:4px;background:#38383b;margin-top:12px;overflow:hidden}.trilho i{display:block;height:100%;background:#4d8bff}
+.vazio{color:#a1a1a6;font-size:16px;padding:6px 0}
+.acoes{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.acoes .bt{background:#323236;flex:1;justify-content:center;padding:0 10px}
+.acoes .bt[aria-pressed=true]{background:#f5f5f7;color:#141213}
+/* porta da sala */
+.porta h1{font-size:clamp(40px,9vw,84px);margin:28px 0 18px;letter-spacing:-.02em}
+.porta .grade{grid-template-columns:1fr}
+.porta .c{padding:clamp(20px,4vw,40px)}
+.porta .hora{font-size:clamp(56px,13vw,130px)}
+.porta .pul{font-size:clamp(24px,5vw,46px)}.porta .pul i{width:1.7em;height:1em;border-radius:.25em}
+.porta .d{font-size:clamp(20px,3.6vw,34px)}
+.porta .st{font-size:clamp(16px,2.6vw,26px)}
+.porta .tempo{font-size:clamp(20px,3.6vw,34px)}
+.porta .vazio{font-size:clamp(22px,4vw,38px)}
+</style></head><body><main>
+<div class="topo"><a class="placa-logo" href="index.html" title="Menu principal"><img src="assets/logo_vertical_rio.svg" alt="Vertical Rio"></a><div class="rel" id="rel"></div></div>
+<nav class="barra" id="barra" aria-label="Telas"></nav>
+<div class="msg" id="off" role="status" hidden></div>
+<div id="tela"></div>
+</main>
+<script src="matricula_exemplo.js?v=202612301805"></script><script src="salas_exemplo.js?v=202612301805"></script><script src="assets/ops.js?v=202612301805"></script>
+<script>
+const P=new URLSearchParams(location.search),SALA=['1','2'].includes(P.get('sala'))?P.get('sala'):'';
+const FROTA={'PS-ERR':'Long','PT-YHN':'Long 2','PR-HHH':'R44','PT-HQW':'Maricá'}; // igual à lista da Programação (ops/app.js)
+const ANTES=['A CONFIRMAR','CONFIRMADO','ATRASADO','EMBARCANDO'];
+const $=id=>document.getElementById(id),esc=opsEsc;
+const agora=()=>Date.now()+OPS.relogio;
+const ms=(v,h)=>Date.parse(`${v.data}T${h}:00-03:00`);
+const hhmm=t=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(t));
+const dur=v=>+(String(v.produto).match(/_(\d+)$/)||[])[1]||30;
+const volta=v=>ms(v,v.acionamento)+dur(v)*6e4;
+const minutos=n=>n<60?`${n} min`:`${Math.floor(n/60)} h ${String(n%60).padStart(2,'0')}`;
+const nomeCor=c=>c.charAt(0)+c.slice(1).toLowerCase();
+const aero=m=>m?`${FROTA[m]?FROTA[m]+' · ':''}${m}`:'';
+const pul=v=>`<span class="pul"><i style="background:${OPS_PULSEIRAS[v.pulseira]}"></i>${nomeCor(v.pulseira)}</span>`;
+const selo=v=>`<span class="st" style="background:${OPS_COR_STATUS[v.status]};color:${v.status==='EMBARCANDO'||v.status==='ATRASADO'?'#141213':OPS_TXT_STATUS[v.status]}">${v.status}</span>`;
+const produto=v=>`${esc(v.produtoNome||OPS_PRODUTOS[v.produto])}${v.tipo==='PRIVADO'?' · Privado':''}`;
+const noAr=()=>OPS.voos.filter(v=>v.status==='VOANDO');
+const proximos=()=>OPS.voos.filter(v=>ANTES.includes(v.status)).sort((a,b)=>a.hora.localeCompare(b.hora));
+// atraso = minutos depois do horário programado, para voo que ainda não decolou
+function tempo(v){
+ const d=Math.floor((agora()-ms(v,v.hora))/6e4);
+ if(d>0)return `<div class="tempo atraso">${minutos(d)} de atraso</div>`;
+ return `<div class="tempo normal">${d===0?'No horário, agora':'Em '+minutos(-d)}</div>`;
+}
+// a aeronave deste voo está no ar ou no solo sem condição de sair?
+function conflito(v){
+ if(!v.matricula)return OPS.operador?'<div class="d alerta">Sem aeronave definida</div>':'';
+ const x=noAr().find(o=>o.matricula===v.matricula);
+ if(x&&x.acionamento&&volta(x)>ms(v,v.hora))return `<div class="d alerta">A aeronave só volta às ${hhmm(volta(x))}</div>`;
+ const s=(OPS.aeronaves[v.matricula]||{}).situacao;
+ return s==='abastecendo'?'<div class="d alerta">Aeronave abastecendo</div>':s==='indisponivel'?'<div class="d alerta">Aeronave indisponível</div>':'';
+}
+function cartaoProximo(v){
+ return `<div class="c"><div class="l"><span class="hora">${v.hora}</span>${pul(v)}<span class="dir">${selo(v)}</span></div>${tempo(v)}
+ <div class="d">${produto(v)}${v.pax!=null?` · <b>${v.pax} PAX</b>`:''}<br>${[aero(esc(v.matricula)),v.sala?`Sala ${esc(v.sala)}`:'',v.embarque?`Embarque às ${esc(v.embarque)}`:''].filter(Boolean).join(' · ')}</div>${conflito(v)}</div>`;
+}
+function cartaoNoAr(v){
+ let t='';
+ if(v.acionamento){const i=ms(v,v.acionamento),f=volta(v),r=Math.max(0,Math.ceil((f-agora())/6e4)),p=Math.min(100,Math.max(0,(agora()-i)/(f-i)*100)),at=Math.round((i-ms(v,v.hora))/6e4);
+  t=`<div class="tempo">Volta às ${hhmm(f)}, em ${minutos(r)}</div><div class="trilho"><i style="width:${p.toFixed(1)}%"></i></div><div class="d">Saiu às ${esc(v.acionamento)}${at>0?`, <span class="atraso">${minutos(at)} depois do horário</span>`:''}</div>`}
+ return `<div class="c"><div class="l"><span class="hora">${v.hora}</span>${pul(v)}<span class="dir"><b>${aero(esc(v.matricula))||'Sem matrícula'}</b></span></div>${t}
+ <div class="d">${produto(v)}${v.pax!=null?` · <b>${v.pax} PAX</b>`:''}</div></div>`;
+}
+function cartaoAeronave(m){
+ const voo=noAr().find(v=>v.matricula===m),prox=proximos().find(v=>v.matricula===m),a=OPS.aeronaves[m]||{situacao:'pronta'};
+ const pode=OPS.operador&&(OPS.operador.permissoes||[]).includes('voo');
+ const desde=a.em&&a.situacao!=='pronta'?` há ${minutos(Math.max(0,Math.floor((agora()-Date.parse(a.em))/6e4)))}`:'';
+ const sit=voo?`No ar${voo.acionamento?`, volta às ${hhmm(volta(voo))}`:''}`:{pronta:'No solo, pronta',abastecendo:'Abastecendo'+desde,indisponivel:'Indisponível'+desde}[a.situacao];
+ return `<div class="c"><div class="l"><b style="font-size:19px">${esc(FROTA[m]||m)}</b><span class="dir normal">${esc(m)}</span></div>
+ <div class="tempo ${!voo&&a.situacao!=='pronta'?'alerta':''}">${sit}</div><div class="d">${prox?`Próximo voo: <b>${prox.hora}</b> · ${nomeCor(prox.pulseira)}`:'Sem próximo voo definido'}</div>
+ ${pode&&!voo?`<div class="acoes">${[['pronta','Pronta'],['abastecendo','Abastecendo'],['indisponivel','Indisponível']].map(([k,l])=>`<button class="bt" data-m="${esc(m)}" data-s="${k}" aria-pressed="${a.situacao===k}">${l}</button>`).join('')}</div>`:''}</div>`;
+}
+const secao=(t,itens,vazio)=>`<h1>${t}</h1>${itens.length?`<div class="grade">${itens.join('')}</div>`:`<div class="vazio">${vazio}</div>`}`;
+let ocupado=false,ultimo='',falha='';
+function render(){
+ $('rel').textContent=hhmm(agora());
+ const aviso=falha||(OPS.erro?'Sem conexão com o servidor. Os dados abaixo podem estar desatualizados.':'');$('off').hidden=!aviso;$('off').textContent=aviso;
+ const barra=[['','Geral'],['1','Sala 1'],['2','Sala 2']].map(([k,l])=>{const q=new URLSearchParams(P);k?q.set('sala',k):q.delete('sala');return `<a href="?${esc(q.toString())}" class="${k===SALA?'on':''}"${k===SALA?' aria-current="page"':''}>${l}</a>`}).join('')+
+  (SALA?'':OPS.operador?`<span class="quem">${esc(OPS.operador.nome)}</span>`:'<button class="bt" id="entrar">Entrar</button>');
+ let h;
+ if(!OPS.ok)h=OPS.erro?'':'<div class="vazio" style="margin-top:24px">Carregando…</div>';
+ else if(SALA){document.body.classList.add('porta');
+  h=secao('Sala '+SALA,proximos().filter(v=>v.sala===SALA).map(cartaoProximo),'Nenhum voo nesta sala agora.')}
+ else if(!OPS.operador)h='<div class="msg">Entre com seu usuário para ver os voos no ar, os PAX e as aeronaves.</div>'+secao('Próximos voos',proximos().map(cartaoProximo),'Nenhum voo aguardando hoje.');
+ else{const frota=[...new Set([...Object.keys(FROTA),...OPS.voos.map(v=>v.matricula).filter(Boolean)])];
+  h=secao('No ar agora',noAr().map(cartaoNoAr),'Nenhum voo no ar.')+secao('Próximos voos',proximos().map(cartaoProximo),'Nenhum voo aguardando hoje.')+secao('Aeronaves',frota.map(cartaoAeronave),'')}
+ const tudo=barra+h;if(tudo===ultimo)return;ultimo=tudo; // só redesenha quando algo muda: o toque no botão não se perde
+ $('barra').innerHTML=barra;$('tela').innerHTML=h;
+}
+document.addEventListener('click',e=>{
+ if(e.target.closest('#entrar'))return void opsLogin().then(render,()=>{});
+ const b=e.target.closest('[data-s]');if(!b||ocupado)return;
+ ocupado=true;b.disabled=true;
+ opsAcao({tipo:'aeronave',matricula:b.dataset.m,situacao:b.dataset.s}).catch(err=>{falha='Não foi possível salvar: '+err.message;setTimeout(()=>{falha='';render()},8000)})
+  .then(()=>{ocupado=false;ultimo='';render()});
+});
+opsAcompanhar(render,3);setInterval(()=>{if(!ocupado)render()},5000);
+// virou o dia: o servidor só reenvia os voos quando algo muda, então busca de novo
+setInterval(()=>{if(OPS.hoje&&OPS.hoje!==new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date(agora())))opsCarregar(true).then(render)},60e3);render();
+// tablet fixo: mantém a tela acesa quando o navegador permite
+const acesa=()=>{if(navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').catch(()=>{})};
+acesa();document.addEventListener('visibilitychange',acesa);document.addEventListener('click',acesa,{once:true});
+</script></body></html>

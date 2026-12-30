@@ -12,7 +12,7 @@ var OPS_COR_STATUS = { CONFIRMADO: '#16a34a', EMBARCANDO: '#e6a800', VOANDO: '#2
 var OPS_FUNDO_STATUS = OPS_COR_STATUS;
 var OPS_TIPOS_AVISO = { embarque: 'Embarque autorizado', ultima: 'Última chamada', checkin: 'Check-in aberto', atraso: 'Voo atrasado', cancelado: 'Voo cancelado' };
 
-var OPS = { rev: -1, voos: [], avisos: [], config: { tvVoos: 6 }, operador: null, hoje: null, erro: null, ok: false };
+var OPS = { rev: -1, voos: [], avisos: [], config: { tvVoos: 6 }, operador: null, aeronaves: {}, relogio: 0, hoje: null, erro: null, ok: false };
 
 function opsToken() { try { return localStorage.getItem(OPS_TOKEN) || ''; } catch (e) { return ''; } }
 function opsApi(path, opts) {
@@ -32,7 +32,7 @@ function opsCarregar(forcar) {
   return opsApi('/estado' + (!forcar && OPS.rev >= 0 ? '?rev=' + OPS.rev : '')).then(function (d) {
     OPS.erro = null; OPS.ok = true;
     if (d.igual) return false;
-    OPS.rev = d.rev; OPS.voos = d.voos; OPS.avisos = d.avisos || []; OPS.config = d.config || OPS.config; OPS.operador = d.operador; OPS.hoje = d.hoje;
+    OPS.rev = d.rev; OPS.voos = d.voos; OPS.avisos = d.avisos || []; OPS.config = d.config || OPS.config; OPS.operador = d.operador; OPS.aeronaves = d.aeronaves || {}; OPS.hoje = d.hoje; if (d.agora) OPS.relogio = Date.parse(d.agora) - Date.now();
     return true;
   }).catch(function (e) { var mudou = OPS.erro !== e.message; OPS.erro = e.message; return mudou; });
 }
