@@ -494,13 +494,13 @@
   const agoraSrv = () => Date.now() + (OPS.relogio || 0);
   const inicioVoo = v => Date.parse(`${v.data}T${v.acionamento}:00-03:00`);
   const somaMin = (hm, min) => { const [h, m] = hm.split(':').map(Number), t = (h * 60 + m + min) % 1440; return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; };
-  // painel = true (TV): o card fica sempre na tela e traz também os outros voos do dia, cada um com a etapa em que está
-  const etapaVoo = v => `<div class="noar-etapa"><b>${esc(v.hora)}</b><span class="dot" style="background:${FITAS[v.pulseira]}"></span><span>${esc(v.pulseira.charAt(0) + v.pulseira.slice(1).toLowerCase())}</span>${v.matricula ? `<b class="noar-mat">${esc(v.matricula)}</b>` : ''}${v.embarque && ['A CONFIRMAR', 'CONFIRMADO', 'ATRASADO', 'EMBARCANDO'].includes(v.status) ? `<span>Embarque ${esc(v.embarque)}</span>` : ''}${badge(v.status)}</div>`;
+  // painel = true (TV): o card fica sempre na tela e traz também quem está EMBARCANDO (os demais status ficam só na lista)
+  const etapaVoo = v => `<div class="noar-etapa"><b>${esc(v.hora)}</b><span class="dot" style="background:${FITAS[v.pulseira]}"></span><span>${esc(v.pulseira.charAt(0) + v.pulseira.slice(1).toLowerCase())}</span>${v.matricula ? `<b class="noar-mat">${esc(v.matricula)}</b>` : ''}${v.embarque && v.status === 'EMBARCANDO' ? `<span>Embarque ${esc(v.embarque)}</span>` : ''}${badge(v.status)}</div>`;
   function voosNoAr(s, painel) {
     const list = OPS.date === s ? OPS.voos.filter(v => v.data === s && v.acionamento && v.status === 'VOANDO') : [];
     if (!list.length && !painel) return '';
-    const ordem = { VOANDO: 0, EMBARCANDO: 1 }, peso = v => ordem[v.status] ?? 2;
-    const outros = painel && OPS.date === s ? OPS.voos.filter(v => v.data === s && v.status !== 'FINALIZADO' && !list.includes(v)).sort((a, b) => peso(a) - peso(b) || a.hora.localeCompare(b.hora)) : [];
+    const etapas = ['VOANDO', 'EMBARCANDO'], peso = v => etapas.indexOf(v.status);   // VOANDO aqui = sem horário de acionamento
+    const outros = painel && OPS.date === s ? OPS.voos.filter(v => v.data === s && etapas.includes(v.status) && !list.includes(v)).sort((a, b) => peso(a) - peso(b) || a.hora.localeCompare(b.hora)) : [];
     const linhas = list.map(v => {
       const min = PROD_MIN[v.produto] || 30;
       const nome = v.tipo === 'PRIVADO' ? 'PRIVADO ' + min : PROD_CURTO[v.produto];
