@@ -455,13 +455,21 @@
   const obsBtn = v => `<button class="btn tv-obs ${v.obsTv ? 'on' : ''}" data-obstv="${v.id}" title="${v.obsTv ? 'A observação aparece no Painel de Status. Clique para esconder.' : 'Clique para a observação aparecer no Painel de Status.'}">${icon('tv')} ${v.obsTv ? 'Na TV' : 'Mostrar na TV'}</button>`;
   // Status de Voo: o botão Na TV fica na coluna AVISO, ao lado do sino; embaixo do voo, só o texto da observação
   const tvSino = v => `<button type="button" class="tvsino${v.obsTv ? ' on' : ''}" data-obstv="${v.id}" title="${v.obsTv ? 'Observação na TV. Clique para esconder.' : 'Mostrar a observação na TV'}" aria-label="${v.obsTv ? 'Esconder a observação da TV' : 'Mostrar a observação na TV'}" aria-pressed="${v.obsTv ? 'true' : 'false'}">${icon('tv')}</button>`;
-  const obsLinha = v => `<tr class="obs-row"><td colspan="6"><div class="prog-obs"><span class="prog-obs-txt">${esc(v.obs)}</span>${!pode('voo') && v.obsTv ? `<span class="btn tv-obs on" style="cursor:default">${icon('tv')} Na TV</span>` : ''}</div></td></tr>`;
+  const obsLinha = v => `<tr class="obs-row"><td colspan="7"><div class="prog-obs"><span class="prog-obs-txt">${esc(v.obs)}</span>${!pode('voo') && v.obsTv ? `<span class="btn tv-obs on" style="cursor:default">${icon('tv')} Na TV</span>` : ''}</div></td></tr>`;
   // frota: matrícula gravada no voo -> nome do helicóptero na lista de escolha
   const FROTA = { 'PS-ERR': 'Long', 'PT-YHN': 'Long 2', 'PR-HHH': 'R44', 'PT-HQW': 'Maricá' };
   // voo antigo com matrícula fora da lista: ela continua como opção, para não se perder ao salvar
   const opcoesMatricula = m => `<option value="">Sem helicóptero</option>${[...Object.keys(FROTA), ...(m && !FROTA[m] ? [m] : [])].map(k => `<option value="${esc(k)}" ${k === m ? 'selected' : ''}>${FROTA[k] ? `${FROTA[k]} · ` : ''}${esc(k)}</option>`).join('')}`;
+  // acionamento direto no quadro: um clique registra a hora atual (o servidor passa o voo para VOANDO); depois o horário fica editável
+  const acionCel = v => (v.acionamento
+    ? `<input type="time" class="qe qe-hora" data-acionhora="${esc(v.id)}" value="${esc(v.acionamento)}" aria-label="Acionamento do voo das ${esc(v.hora)}" title="Apague o horário para desfazer o acionamento">`
+    : v.status === 'CANCELADO' ? '<span class="muted small">—</span>'
+      : `<button type="button" class="acionar" data-acionar="${esc(v.id)}" title="Registrar o acionamento do voo das ${esc(v.hora)} com a hora atual">${icon('heli')}Acionar</button>`);
+  const editLinha = v => `<tr class="edit-row" id="edit-${esc(v.id)}"><td colspan="7"><div class="item-edit"><div class="edit-head"><span class="f-time">${esc(v.hora)}</span><b>Editando voo</b><span class="muted small">${esc(PRODUTOS[v.produto])}</span></div>${flightFormHtml(progEditForm, true, true)}</div></td></tr>`;
   function flightBoard(s, withFoot) {
-    const list = OPS.date === s ? OPS.voos.filter(v => v.data === s) : [];
+    // voos FINALIZADOS saem do quadro sozinhos; continuam na Programação (dá para voltar o status por lá) e nos totais
+    const doDia = OPS.date === s ? OPS.voos.filter(v => v.data === s) : [];
+    const list = doDia.filter(v => v.status !== 'FINALIZADO'), fim = doDia.length - list.length;
     const flip = t => `<span class="flip">${[...t].map(c => (c === ':' ? '<i>:</i>' : `<b>${c}</b>`)).join('')}</span>`;
     const adm = withFoot && pode('edicao_rapida');      // horário e PAX: edição rápida (Administrador e Balcão)
     const qePul = withFoot && pode('pulseira');         // pulseira: administrador, operacional e balcão
@@ -470,13 +478,14 @@
         <td class="c-hora">${adm ? `<input type="time" class="qe qe-hora" data-qe="hora" data-id="${esc(v.id)}" value="${esc(v.hora)}" aria-label="Horário do voo">` : flip(v.hora)}</td>
         <td class="c-fita">${qePul ? `<label class="qe-fita" title="Pulseira"><span class="dot" style="background:${FITAS[v.pulseira]}"></span><select data-qe="pulseira" data-id="${esc(v.id)}" aria-label="Pulseira">${Object.keys(FITAS).map(f => `<option value="${f}" ${f === v.pulseira ? 'selected' : ''}>${f.charAt(0) + f.slice(1).toLowerCase()}</option>`).join('')}</select></label>` : `<span class="dot" style="background:${FITAS[v.pulseira]}"></span>`}</td>
         <td class="c-pax">${adm ? `<input type="number" min="0" max="99" inputmode="numeric" class="pax qe qe-pax" data-qe="pax" data-id="${esc(v.id)}" value="${v.pax}" aria-label="PAX">` : `<span class="pax">${v.pax}</span>`}</td>
-        <td class="c-voo"><span class="voo">${v.tipo === 'PRIVADO' ? 'PRIVADO ' + PROD_MIN[v.produto] : PROD_CURTO[v.produto]}</span>${v.matricula ? `<small class="mat" title="Matrícula da aeronave">${esc(v.matricula)}</small>` : ''}</td>
-        <td class="c-st">${stEdit ? `<select class="badge st-${v.status.replace(' ', '-')} stsel" data-status="${esc(v.id)}" aria-label="Status do voo das ${esc(v.hora)}">${STATUS.map(x => `<option ${x === v.status ? 'selected' : ''}>${x}</option>`).join('')}</select>` : badge(v.status)}</td>${withFoot ? `<td class="c-aviso"><div class="aviso-bts">${[sino && anuncioDe(v) ? `<button type="button" class="sino${anuncio && anuncio.id === v.id ? ' tocando' : ''}" data-sino="${esc(v.id)}" title="${esc(anuncioDe(v).nome)} do voo das ${esc(v.hora)}" aria-label="${esc(anuncioDe(v).nome)} do voo das ${esc(v.hora)}">${icon('bell')}</button>` : '', v.obs && pode('voo') ? tvSino(v) : ''].join('') || '<span class="muted small">—</span>'}</div></td>` : ''}</tr>${withFoot && v.obs ? obsLinha(v) : ''}`).join('')
-      : `<tr class="empty-row"><td colspan="${withFoot ? 6 : 5}">${OPS.erro ? 'Sem conexão com o servidor de voos.' : 'Nenhum voo programado para hoje.'}</td></tr>`;
+        <td class="c-voo"><span class="voo">${v.tipo === 'PRIVADO' ? 'PRIVADO ' + PROD_MIN[v.produto] : PROD_CURTO[v.produto]}</span>${v.matricula ? `<small class="mat" title="Matrícula da aeronave">${esc(v.matricula)}</small>` : ''}</td>${withFoot ? `
+        <td class="c-acion">${stEdit ? acionCel(v) : v.acionamento ? `<b>${esc(v.acionamento)}</b>` : '<span class="muted small">—</span>'}</td>` : ''}
+        <td class="c-st">${stEdit ? `<select class="badge st-${v.status.replace(' ', '-')} stsel" data-status="${esc(v.id)}" aria-label="Status do voo das ${esc(v.hora)}">${STATUS.map(x => `<option ${x === v.status ? 'selected' : ''}>${x}</option>`).join('')}</select>` : badge(v.status)}</td>${withFoot ? `<td class="c-aviso"><div class="aviso-bts">${[sino && anuncioDe(v) ? `<button type="button" class="sino${anuncio && anuncio.id === v.id ? ' tocando' : ''}" data-sino="${esc(v.id)}" title="${esc(anuncioDe(v).nome)} do voo das ${esc(v.hora)}" aria-label="${esc(anuncioDe(v).nome)} do voo das ${esc(v.hora)}">${icon('bell')}</button>` : '', v.obs && pode('voo') ? tvSino(v) : '', stEdit ? `<button type="button" class="tvsino${progEdit === v.id ? ' on' : ''}" data-edit="${esc(v.id)}" title="Editar o voo das ${esc(v.hora)} aqui mesmo" aria-label="Editar o voo das ${esc(v.hora)}" aria-expanded="${progEdit === v.id}">${icon('pencil')}</button>` : ''].join('') || '<span class="muted small">—</span>'}</div></td>` : ''}</tr>${withFoot && v.obs ? obsLinha(v) : ''}${stEdit && progEdit === v.id && progEditForm ? editLinha(v) : ''}`).join('')
+      : `<tr class="empty-row"><td colspan="${withFoot ? 7 : 5}">${OPS.erro ? 'Sem conexão com o servidor de voos.' : fim ? 'Todos os voos de hoje foram finalizados.' : 'Nenhum voo programado para hoje.'}</td></tr>`;
     return `<div class="board"><div class="board-head">${icon('heli')}<h2>Status de Voo</h2>${withFoot && pode('voo') ? `<a class="board-edit" href="#/programacao" title="Editar voos na Programação">${icon('pencil')}Editar</a>` : ''}</div>
-      <table><thead><tr><th style="width:17%">HORÁRIO</th><th style="width:8%">FITA</th><th style="width:9%">PAX</th><th style="width:21%">VOO</th><th>STATUS</th>${withFoot ? '<th style="width:12%">AVISO</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>
+      <table><thead><tr><th style="width:17%">HORÁRIO</th><th style="width:8%">FITA</th><th style="width:9%">PAX</th><th style="width:${withFoot ? 16 : 21}%">VOO</th>${withFoot ? '<th style="width:14%">ACIONAMENTO</th>' : ''}<th>STATUS</th>${withFoot ? '<th style="width:14%">AÇÕES</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>
       ${withFoot && OPS.operador && !adm && list.length ? `<div class="qe-nota">Horário e PAX: edição rápida para Administrador e Balcão${pode('voo') ? ' (use Editar na Programação)' : ''}.${qePul ? '' : ' Seu perfil só consulta os voos.'}</div>` : ''}
-      ${withFoot ? `<div class="board-foot"><a href="#/programacao">${pode('voo') ? 'Cadastrar e editar voos →' : 'Ver voos e passageiros →'}</a></div>` : ''}</div>`;
+      ${withFoot ? `<div class="board-foot"><a href="#/programacao">${pode('voo') ? 'Cadastrar e editar voos →' : 'Ver voos e passageiros →'}</a>${fim ? `<span class="muted small" style="margin-left:12px">${fim} ${fim === 1 ? 'voo finalizado oculto' : 'voos finalizados ocultos'}</span>` : ''}</div>` : ''}</div>`;
   }
   // ---------- Voos no ar: barra DEP → ETA ----------
   // DEP = horário de acionamento (campo interno da Programação); ETA = acionamento + 30/45 min do produto.
@@ -526,15 +535,6 @@
       <span class="bar"></span>
       <div class="t">${icon('clock')}<div><div class="k">Horas voadas do ciclo</div><div class="v">${hhmm(t.min)}h</div></div></div></div>`;
   }
-  function escalaDia(s, withLink) {
-    if (!pode('dados') && !window.SEED_DEV) return `<div class="esc-card"><div class="esc-head">${icon('users')}<h2>Escala do dia</h2></div><div class="esc-body"><span class="muted small">Disponível só para Gestão e Administração.</span></div></div>`;
-    const groups = SETOR_ORDER.map(sec => {
-      const ps = bySetor(sec, s); if (!ps.length) return '';
-      return `<div class="esc-group">${icon(SETOR_ICON[sec])} ${SETORES[sec]}</div>` +
-        ps.map(p => { const st = statusOn(p, s); return `<div class="esc-person">${esc(p.name)}<span class="badge pres ${st}">${PRES[st]}</span></div>`; }).join('');
-    }).join('');
-    return `<div class="esc-card"><div class="esc-head">${icon('users')}<h2>Escala do dia</h2>${withLink ? '<a href="#/escala">Abrir escala →</a>' : ''}</div><div class="esc-body">${groups}</div></div>`;
-  }
   function cameraBlock(c, withLink) {
     if (!pode('dados') && !window.SEED_DEV) return `<div class="esc-card"><div class="esc-head">${icon('users')}<h2>Vendas de câmeras</h2></div><div class="esc-body"><span class="muted small">Disponível só para Gestão e Administração.</span></div></div>`;
     const sales = salesOf(c);
@@ -557,11 +557,10 @@
     const s = today(), c = cycleOf(s), days = cycleDays(c);
     const evo = days.map(d => { const f = dayFlights(d); return { v: f.voos, tip: `${brShort(d)}: ${f.voos} voos` }; });
     // indicadores do ciclo (total de voos, horas, evolução): só para quem acessa a tela Voos (não para o Balcão)
-    if (!pode('registros') && !window.SEED_DEV) return `<div class="dash-grid"><div>${flightBoard(s, true)}${voosNoAr(s)}</div><div>${escalaDia(s, true)}</div></div>`;
-    return `<div class="dash-grid">
+    if (!pode('registros') && !window.SEED_DEV) return `<div>${flightBoard(s, true)}${voosNoAr(s)}</div>`;
+    return `<div>
         <div>${flightBoard(s, true)}${voosNoAr(s)}${totalsBox(s)}
           <div class="foot-note"><span>Resultados realizados · Ciclo ${cycleLabel(c)}</span><a href="#/voos">Registrar voos →</a></div></div>
-        <div>${escalaDia(s, true)}</div>
       </div>
       <div class="section-title">Evolução</div>
       <div class="card pad"><div class="chart-head"><b>Evolução dos voos no ciclo</b><span class="muted small">voos por dia</span></div>${bars(evo, cycleAxis(days))}</div>`;
@@ -674,6 +673,18 @@
     if (errPub && !ex.cancelado) toast('Não publicou na TV: ' + errPub.message);
   }
   function bindDashboard(app) {
+    app.querySelectorAll('[data-acionar]').forEach(b => { b.onclick = () => { b.disabled = true; const d = new Date(agoraSrv()), h = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false });
+      acaoOps({ tipo: 'editar_voo', id: b.dataset.acionar, mudancas: { acionamento: h } }, `Acionamento registrado às ${h}`).then(r => { if (!r) b.disabled = false; }); }; });
+    // salva só ao sair do campo (ou Enter): enquanto digita, um horário pela metade não pode finalizar o voo
+    app.querySelectorAll('[data-acionhora]').forEach(el => {
+      el.onblur = () => { const v = OPS.voos.find(x => x.id === el.dataset.acionhora); if (!v) return;
+        if (el.validity.badInput) { el.value = v.acionamento || ''; return; }
+        if (el.value === (v.acionamento || '')) return;
+        acaoOps({ tipo: 'editar_voo', id: v.id, mudancas: { acionamento: el.value } }, el.value ? 'Acionamento atualizado' : 'Acionamento apagado'); };
+      el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
+    });
+    app.querySelectorAll('[data-edit]').forEach(b => { b.onclick = () => { if (progEdit === b.dataset.edit) { progEdit = progEditForm = null; render(); } else abrirEdicao(b.dataset.edit); }; });
+    bindFlightForms(app);
     app.querySelectorAll('[data-sino]').forEach(b => { b.onclick = () => anunciar(b.dataset.sino); });
     app.querySelectorAll('[data-obstv]').forEach(b => b.onclick = () => { const v = OPS.voos.find(x => x.id === b.dataset.obstv); if (!v) return;
       acaoOps({ tipo: 'editar_voo', id: v.id, mudancas: { obsTv: !v.obsTv } }, v.obsTv ? 'Observação escondida da TV' : 'Observação aparecendo no Painel de Status'); });
@@ -711,11 +722,12 @@
       ${OPS.erro ? `<span class="small" style="color:var(--red);width:100%">Sem conexão com o servidor: ${esc(OPS.erro)}</span>` : ''}</div>`;
   }
   // formulário do voo: "novo" (coluna da esquerda) ou "edit" (aberto dentro do card do voo, na lista)
-  function flightFormHtml(f, edit) {
+  // curto (Dashboard): só Embarque, Acionamento, Helicóptero e Status; o resto muda na linha do voo ou na Programação
+  function flightFormHtml(f, edit, curto) {
     const seg = (key, opts, cols = 2) => `<div class="seg" style="grid-template-columns:repeat(${cols},1fr)">${opts.map(([v, l]) => `<button type="button" data-k="${key}" data-v="${v}" class="${String(f[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    return `<form class="${edit ? 'flight-form-edit' : 'card pad'} flight-form" data-ff="${edit === 'rez' ? 'rez' : edit ? 'edit' : 'novo'}">
-            <div class="row2"><div><label class="f">Horário</label><input type="time" class="input" name="hora" value="${f.hora}" required></div>
-              <div><label class="f">PAX</label><div class="stepper"><button type="button" class="icon-btn" data-pax="-1">${icon('minus')}</button><input class="input" name="pax" type="number" min="0" max="30" value="${f.pax}"><button type="button" class="icon-btn" data-pax="1">${icon('plus')}</button></div></div></div>
+    return `<form class="${edit ? 'flight-form-edit' : 'card pad'} flight-form" data-ff="${edit === 'rez' ? 'rez' : edit ? 'edit' : 'novo'}"${curto ? ' data-curto' : ''}>
+            ${curto ? '' : `<div class="row2"><div><label class="f">Horário</label><input type="time" class="input" name="hora" value="${f.hora}" required></div>
+              <div><label class="f">PAX</label><div class="stepper"><button type="button" class="icon-btn" data-pax="-1">${icon('minus')}</button><input class="input" name="pax" type="number" min="0" max="30" value="${f.pax}"><button type="button" class="icon-btn" data-pax="1">${icon('plus')}</button></div></div></div>`}
             <div class="field"><label class="f">Embarque (opcional) · aparece na TV como "Board at"</label>
               <div style="display:flex;gap:8px;align-items:center"><input type="time" class="input" name="embarque" value="${f.embarque || ''}" style="flex:1">
                 <button type="button" class="btn" data-emb="20" title="Horário do voo menos 20 minutos">20 min antes</button>${f.embarque ? '<button type="button" class="btn" data-emb="0">Limpar</button>' : ''}</div></div>
@@ -723,16 +735,16 @@
               <div style="display:flex;gap:8px;align-items:center"><input type="time" class="input" name="acionamento" value="${f.acionamento || ''}" style="flex:1">
                 <button type="button" class="btn" data-acion="agora" title="Preenche com a hora atual">Agora</button>${f.acionamento ? '<button type="button" class="btn" data-acion="0">Limpar</button>' : ''}</div>
               <div class="small muted" style="margin-top:4px">Inicia a barra "Voos no ar" do Dashboard; no fim dos ${PROD_MIN[f.produto] || 30} min o voo vira FINALIZADO sozinho.</div></div>
-            <div class="field"><label class="f">Produto</label>${seg('produto', Object.entries(PRODUTOS), 1)}</div>
-            <div class="field"><label class="f">Fita / pulseira</label>${seg('pulseira', Object.keys(FITAS).map(k => [k, `<span class="swatch" style="background:${FITAS[k]}"></span>${k}`]))}</div>
+            ${curto ? '' : `<div class="field"><label class="f">Produto</label>${seg('produto', Object.entries(PRODUTOS), 1)}</div>`}
+            ${curto ? '' : `<div class="field"><label class="f">Fita / pulseira</label>${seg('pulseira', Object.keys(FITAS).map(k => [k, `<span class="swatch" style="background:${FITAS[k]}"></span>${k}`]))}</div>`}
             <div class="field"><label class="f">Helicóptero (opcional) · a matrícula aparece pequena no painel de status</label>
               <select class="input" name="matricula">${opcoesMatricula(f.matricula)}</select></div>
             <div class="field"><label class="f">Sala (opcional) · a chamada de embarque da Central preenche sozinha</label>
               <select class="input" name="sala">${[['', 'Sem sala'], ['1', 'Sala 1'], ['2', 'Sala 2']].map(([k, l]) => `<option value="${k}" ${k === (f.sala || '') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-            <div class="field"><label class="f">Tipo</label>${seg('tipo', [['REGULAR', 'REGULAR'], ['PRIVADO', 'PRIVADO']])}</div>
+            ${curto ? '' : `<div class="field"><label class="f">Tipo</label>${seg('tipo', [['REGULAR', 'REGULAR'], ['PRIVADO', 'PRIVADO']])}</div>`}
             <div class="field"><label class="f">Status</label><select class="input" name="status">${STATUS.map(s => `<option ${s === f.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
-            <div class="field"><label class="f">Observação (opcional)</label><input class="input" name="obs" maxlength="300" value="${esc(f.obs)}">
-              <label class="obs-tv"><input type="checkbox" name="obsTv" ${f.obsTv ? 'checked' : ''}> Mostrar no Painel de Status (TV)</label></div>
+            ${curto ? '' : `<div class="field"><label class="f">Observação (opcional)</label><input class="input" name="obs" maxlength="300" value="${esc(f.obs)}">
+              <label class="obs-tv"><input type="checkbox" name="obsTv" ${f.obsTv ? 'checked' : ''}> Mostrar no Painel de Status (TV)</label></div>`}
             <button class="btn primary" style="width:100%;justify-content:center">${edit === 'rez' ? 'Salvar e aprovar' : edit ? 'Salvar alterações' : 'Cadastrar voo'}</button>
             ${edit ? '<button type="button" class="btn" data-cancel style="width:100%;justify-content:center;margin-top:8px">Cancelar edição</button>' : ''}
           </form>`;
@@ -894,18 +906,23 @@
         <input class="input pax-seat" name="assento" placeholder="Assento" maxlength="10"><button class="btn primary">${icon('plus')} Adicionar</button></div>
         <textarea class="input pax-obs" name="obs" rows="1" maxlength="500" placeholder="Comentário (opcional)"></textarea></form></div>`;
   }
-  function bindProgramacao(root) {
-    bindRezdy(root);
-    const oi = root.querySelector('#opIn'); if (oi) oi.onclick = () => loginModal();
-    const oo = root.querySelector('#opOut'); if (oo) oo.onclick = logoutOp;
-    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { progDate = addDays(progDate, +b.dataset.nav); render(); });
-    root.querySelector('#progDate').onchange = e => { if (e.target.value) { progDate = e.target.value; render(); } };
-    root.querySelectorAll('[data-pulseira]').forEach(s => s.onchange = () => acaoOps({ tipo: 'editar_voo', id: s.dataset.pulseira, mudancas: { pulseira: s.value } }, 'Pulseira atualizada'));
+  // abre o formulário do voo no próprio card (Programação) ou logo abaixo da linha (Dashboard)
+  function abrirEdicao(id) {
+    const v = OPS.voos.find(x => x.id === id); if (!v) return;
+    progEdit = v.id; progOpen = null;
+    progEditForm = { hora: v.hora, pax: v.pax, pulseira: v.pulseira, produto: v.produto, tipo: v.tipo, status: v.status, obs: v.obs || '', obsTv: !!v.obsTv, embarque: v.embarque || '', acionamento: v.acionamento || '', matricula: v.matricula || '', sala: v.sala || '' }; render();
+    const card = document.getElementById('edit-' + v.id); if (card) card.scrollIntoView({ behavior: 'smooth', block: route() === '' ? 'nearest' : 'start' });
+  }
+  function bindFlightForms(root) {
     root.querySelectorAll('form[data-ff]').forEach(form => {
       const edit = form.dataset.ff === 'edit';
       const rez = form.dataset.ff === 'rez'; // horário do Rezdy sendo ajustado antes de aprovar
       const F = () => (rez ? REZ.form : edit ? progEditForm : progForm);
-      const sync = () => { const f = F(); f.hora = form.hora.value; f.pax = Math.max(0, +form.pax.value || 0); f.status = form.status.value; f.obs = form.obs.value; f.obsTv = form.obsTv.checked; f.embarque = form.embarque.value; f.acionamento = form.acionamento.value; f.matricula = form.matricula.value; f.sala = form.sala.value; };
+      const curto = form.dataset.curto !== undefined;
+      const sync = () => { const f = F();
+        if (curto) { const o = OPS.voos.find(v => v.id === progEdit); if (o) f.hora = o.hora; } // horário atual do voo (pode ter mudado na linha)
+        else { f.hora = form.hora.value; f.pax = Math.max(0, +form.pax.value || 0); f.obs = form.obs.value; f.obsTv = form.obsTv.checked; }
+        f.status = form.status.value; f.embarque = form.embarque.value; f.acionamento = form.acionamento.value; f.matricula = form.matricula.value; f.sala = form.sala.value; };
       const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
       // acionamento informado: o voo passa a VOANDO (o servidor faz o mesmo ao salvar)
       const voando = f => { if (f.acionamento && ['A CONFIRMAR', 'CONFIRMADO', 'ATRASADO', 'EMBARCANDO'].includes(f.status)) f.status = 'VOANDO'; else if (!f.acionamento && f.status === 'VOANDO') f.status = 'EMBARCANDO'; };
@@ -922,19 +939,30 @@
       form.onsubmit = async e => {
         e.preventDefault(); sync(); const f = F();
         if (!f.hora) return toast('Informe o horário');
-        const rep = OPS.voos.find(v => v.id !== (edit ? progEdit : null) && v.data === progDate && v.hora === f.hora && v.status !== 'CANCELADO');
-        const orig = edit && OPS.voos.find(v => v.id === progEdit);
+        const orig = edit && OPS.voos.find(v => v.id === progEdit), dia = orig ? orig.data : progDate; // no Dashboard o dia é o do voo
+        const rep = OPS.voos.find(v => v.id !== (edit ? progEdit : null) && v.data === dia && v.hora === f.hora && v.status !== 'CANCELADO');
         if (rep && f.status !== 'CANCELADO' && (!orig || orig.hora !== f.hora || orig.status === 'CANCELADO')) return toast(`Já existe um voo às ${f.hora} neste dia`);
         if (!f.produto) return toast('Escolha o produto');
         if (rez) return aprovarSlots(REZ.slots.filter(s => s.chave === REZ.edit), {}, { ...f, pax: +f.pax });
+        const mud = { ...f, pax: +f.pax };
+        if (curto) ['hora', 'pax', 'obs', 'obsTv', 'produto', 'pulseira', 'tipo'].forEach(k => delete mud[k]); // fora da tela: não regrava o valor antigo
         const r = edit
-          ? await acaoOps({ tipo: 'editar_voo', id: progEdit, mudancas: { ...f, pax: +f.pax } }, 'Voo atualizado')
+          ? await acaoOps({ tipo: 'editar_voo', id: progEdit, mudancas: mud }, 'Voo atualizado')
           : await acaoOps({ tipo: 'criar_voo', voo: { ...f, data: progDate, pax: +f.pax } }, 'Voo cadastrado');
         if (r) { if (edit) { progEdit = null; progEditForm = null; } else progForm = emptyFlight(); render(); }
       };
       const ce = form.querySelector('[data-cancel]'); if (ce) ce.onclick = () => { if (rez) REZ.edit = REZ.form = null; else { progEdit = null; progEditForm = null; } render(); };
       form.addEventListener('change', sync); // guarda o que foi digitado: a tela pode se atualizar sozinha
     });
+  }
+  function bindProgramacao(root) {
+    bindRezdy(root);
+    const oi = root.querySelector('#opIn'); if (oi) oi.onclick = () => loginModal();
+    const oo = root.querySelector('#opOut'); if (oo) oo.onclick = logoutOp;
+    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { progDate = addDays(progDate, +b.dataset.nav); render(); });
+    root.querySelector('#progDate').onchange = e => { if (e.target.value) { progDate = e.target.value; render(); } };
+    root.querySelectorAll('[data-pulseira]').forEach(s => s.onchange = () => acaoOps({ tipo: 'editar_voo', id: s.dataset.pulseira, mudancas: { pulseira: s.value } }, 'Pulseira atualizada'));
+    bindFlightForms(root);
     const st = root.querySelector('#saveTv'); if (st) st.onclick = () => acaoOps({ tipo: 'config', tvVoos: +root.querySelector('#tvVoos').value }, 'Configuração da TV salva');
     const nt = root.querySelector('#notaTv'); if (nt) nt.oninput = () => { notaRascunho = nt.value; };
     const salvaNota = async txt => { const r = await acaoOps({ tipo: 'config', notaTv: txt }, txt.trim() ? 'Nota de rodapé publicada na TV' : 'Nota de rodapé removida da TV'); if (r) { notaRascunho = null; render(); } };
@@ -944,11 +972,7 @@
     root.querySelectorAll('[data-obstv]').forEach(b => b.onclick = () => { const v = OPS.voos.find(x => x.id === b.dataset.obstv);
       acaoOps({ tipo: 'editar_voo', id: v.id, mudancas: { obsTv: !v.obsTv } }, v.obsTv ? 'Observação escondida da TV' : 'Observação aparecendo no Painel de Status'); });
     root.querySelectorAll('[data-paxopen]').forEach(b => b.onclick = () => { progOpen = progOpen === b.dataset.paxopen ? null : b.dataset.paxopen; render(); });
-    root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
-      const v = OPS.voos.find(x => x.id === b.dataset.edit); progEdit = v.id; progOpen = null;
-      progEditForm = { hora: v.hora, pax: v.pax, pulseira: v.pulseira, produto: v.produto, tipo: v.tipo, status: v.status, obs: v.obs || '', obsTv: !!v.obsTv, embarque: v.embarque || '', acionamento: v.acionamento || '', matricula: v.matricula || '', sala: v.sala || '' }; render();
-      const card = document.getElementById('edit-' + v.id); if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
+    root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => abrirEdicao(b.dataset.edit));
     root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
       const v = OPS.voos.find(x => x.id === b.dataset.del);
       if (confirm(`Excluir o voo das ${v.hora}? O registro continua no histórico.`)) acaoOps({ tipo: 'excluir_voo', id: v.id }, 'Voo excluído');
@@ -1379,18 +1403,27 @@
   }
 
   // ---------- Painel da TV ----------
+  // olho do painel: esconde o total de voos e as horas do ciclo; fica lembrado neste aparelho
+  const OLHO_CICLO = 'vrhub_ocultar_ciclo';
+  let ocultaCiclo = (() => { try { return localStorage.getItem(OLHO_CICLO) === '1'; } catch (e) { return false; } })();
+  function bindPainel(root) {
+    root.querySelectorAll('[data-olhociclo]').forEach(o => { o.onclick = () => { ocultaCiclo = !ocultaCiclo; try { localStorage.setItem(OLHO_CICLO, ocultaCiclo ? '1' : '0'); } catch (e) { /* */ } render(); }; });
+  }
+  // um olho em cada card (fazem o mesmo): abaixo dos cards ele saía da tela com a lista de voos cheia
+  const olhoCiclo = () => `<button type="button" class="btn olho${ocultaCiclo ? ' on' : ''}" data-olhociclo aria-pressed="${ocultaCiclo}" title="${ocultaCiclo ? 'Mostrar' : 'Ocultar'} total de voos e horas voadas" aria-label="${ocultaCiclo ? 'Mostrar' : 'Ocultar'} total de voos e horas voadas">${icon(ocultaCiclo ? 'eyeoff' : 'eye')}</button>`;
   function tvTotais(s) {
     const c = cycleOf(s), t = cycleTotals(c);
     return `<div class="tv-totais">
-      <div class="tv-stat">${icon('heli')}<div><div class="k">Total de voos do ciclo</div><div class="v">${t.voos}</div></div></div>
-      <div class="tv-stat">${icon('clock')}<div><div class="k">Horas voadas no ciclo</div><div class="v">${hhmm(t.min)}h</div></div></div>
+      <div class="tv-stat">${icon('heli')}<div><div class="k">Total de voos do ciclo</div><div class="v">${ocultaCiclo ? '•••' : t.voos}</div></div>${olhoCiclo()}</div>
+      <div class="tv-stat">${icon('clock')}<div><div class="k">Horas voadas no ciclo</div><div class="v">${ocultaCiclo ? '•••' : `${hhmm(t.min)}h`}</div></div>${olhoCiclo()}</div>
       <div class="tv-ciclo">Ciclo ${cycleLabel(c)}</div></div>`;
   }
   function pagePainel() {
-    const s = today();
+    // voos no ar: coluna à direita só enquanto há alguém voando (embaixo da lista cheia sairia da tela)
+    const s = today(), noAr = voosNoAr(s);
     return `<div class="tv-top"><div class="sky"></div><a href="${HUB}" title="Menu principal"><img class="logo" src="brand/vertical-rio-logo-black.png" alt="VERTICAL.RIO"></a><span class="brand-sep" style="position:relative"></span><span class="ttl">DASHBOARD</span>
         <div class="clock">${clockHTML()}</div></div>
-      <div class="tv-main"><div>${flightBoard(s, false)}${tvTotais(s)}</div><div>${escalaDia(s, false)}</div></div>`;
+      <div class="tv-main${noAr ? ' com-noar' : ''}"><div>${flightBoard(s, false)}${tvTotais(s)}</div>${noAr}</div>`;
   }
 
   // ---------- Operadores (login, cadastro e exclusão) ----------
@@ -1705,7 +1738,7 @@
     cameras: [pageCameras, bindCameras, 'Câmeras · VERTICAL RIO'],
     historico: [pageHistorico, bindHistorico, 'Histórico · VERTICAL RIO'],
     operadores: [pageOperadores, bindOperadores, 'Operadores · VERTICAL RIO'],
-    painel: [pagePainel, null, 'Dashboard · VERTICAL RIO'],
+    painel: [pagePainel, bindPainel, 'Dashboard · VERTICAL RIO'],
     salas: [pageSalas, bindSalas, 'Salas · VERTICAL RIO']
   };
   SALAS.forEach(s => { PAGES['salas/' + s.id] = [pageSalas, bindSalas, `${s.nome} · VERTICAL RIO`]; });

@@ -329,7 +329,7 @@ body.tv { background: var(--bg); }
 .tv-top .clock .date { color: #a1a1a6; } .tv-top .clock .date div + div { color: #fff; }
 .tv-top .clock .sep { background: #555; }
 .tv-top .back { position: relative; color: #777; font-size: 12px; }
-.tv-main { padding: 14px 18px 18px; display: grid; grid-template-columns: 1fr 560px; gap: 14px; }
+.tv-main { padding: 14px 18px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .tv-main .board { min-height: 330px; }
 .tv-main .board-head { padding: 14px 18px 8px; }
 .tv-main .totals { margin-top: 10px; padding: 12px; }
@@ -645,3 +645,31 @@ body.tv .tv-main { min-height: calc(100vh - 64px); align-items: start; }
 .sl-form { display: flex; gap: 8px; margin-top: 14px; }
 .sl-form .input { flex: 1; min-width: 0; font-size: 16px; }
 .page-head p a[href="#/salas"] { color: var(--accent); }
+/* olho do painel: total de voos e horas do ciclo */
+.tv-stat .btn.olho { margin-left: auto; align-self: flex-start; } .tv-stat .btn.olho svg.i { width: 20px; height: 20px; stroke-width: 1.8; color: inherit; }
+/* Dashboard: acionamento e edição do voo sem sair da tela */
+.board .acionar { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 9px; padding: 8px 12px; background: rgba(0, 113, 227, .1); color: var(--accent); font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.board .acionar:hover { background: rgba(0, 113, 227, .2); } .board .acionar:disabled { opacity: .5; }
+.board .acionar svg.i { width: 16px; height: 16px; }
+.board tr.edit-row td { border-top: 0; padding: 4px 4px 14px; text-align: left; }
+.board .item-edit { border-radius: 12px; padding: 16px 18px; box-shadow: inset 0 0 0 2px var(--accent); }
+.board .flight-form-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
+.board .flight-form-edit > button { grid-column: 1 / -1; }
+@media (max-width: 700px) {
+  .board tr { grid-template-areas: "h d v s a" "h d p s a" "k k k k k"; }
+  .board td.c-acion { grid-area: k; } .board td.c-acion:not(:has(button, input, b)) { display: none; }
+  .board .acionar { width: 100%; justify-content: center; margin-top: 8px; }
+  .board td.c-acion .qe-hora { margin-top: 6px; } .board td.c-acion:has(input, b)::before { content: "Acionamento "; font-size: 12px; color: var(--muted-fg); }
+  .board tr.edit-row { display: block; border-top: 0; padding: 0 0 10px; }
+  .board .flight-form-edit { grid-template-columns: minmax(0, 1fr); }
+}
+.board .flight-form-edit .field:first-of-type { margin-top: 0; }
+/* painel da TV: voos no ar à direita da lista, maior para ler de longe */
+@media (min-width: 1101px) { .tv-main.com-noar { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+.tv-main .noar-card { margin-top: 0; }
+.tv-main .noar-card .chart-head b { font-size: 21px; letter-spacing: -.025em; }
+.tv-main .noar-card .chart-head svg.i { width: 24px; height: 24px; }
+.tv-main .noar { padding: 16px 0 12px; }
+.tv-main .noar-info { font-size: 16px; margin-bottom: 8px; } .tv-main .noar-info b { font-size: 18px; }
+.tv-main .noar-info .dot { width: 14px; height: 14px; }
+.tv-main .noar-ponta b { font-size: 28px; } .tv-main .noar-tempos { font-size: 18px; }
