@@ -673,3 +673,14 @@ body.tv .tv-main { min-height: calc(100vh - 64px); align-items: start; }
 .tv-main .noar-info { font-size: 16px; margin-bottom: 8px; } .tv-main .noar-info b { font-size: 18px; }
 .tv-main .noar-info .dot { width: 14px; height: 14px; }
 .tv-main .noar-ponta b { font-size: 28px; } .tv-main .noar-tempos { font-size: 18px; }
+.noar-etapa { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border, rgba(0,0,0,.08)); font-size: 16px; color: var(--muted-fg); white-space: nowrap; }
+.noar-etapa b { color: var(--fg); font-size: 18px; font-variant-numeric: tabular-nums; } .noar-etapa b.noar-mat { font-size: 16px; }
+.noar-etapa .dot { width: 14px; height: 14px; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px rgba(128,128,128,.45); }
+.noar-etapa .badge { margin-left: auto; min-width: 130px; text-align: center; padding: 6px 10px; font-size: 12px; }
+@media (max-width: 560px) { .noar-etapa { flex-wrap: wrap; gap: 6px; font-size: 14px; } .noar-etapa .badge { min-width: 0; } }
+@media (min-width: 1101px) and (max-width: 1500px) {
+  .noar-etapa { gap: 7px; font-size: 13px; } .noar-etapa b { font-size: 16px; } .noar-etapa b.noar-mat { font-size: 13px; }
+  .noar-etapa .badge { min-width: 100px; padding: 5px 6px; font-size: 11px; }
+  .tv-main .noar { padding: 10px 0 8px; } .tv-main .noar-info { font-size: 13px; margin-bottom: 4px; } .tv-main .noar-info b { font-size: 14px; }
+  .tv-main .noar-ponta b { font-size: 22px; } .tv-main .noar-tempos { font-size: 14px; }
+}

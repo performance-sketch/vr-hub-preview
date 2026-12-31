@@ -494,9 +494,13 @@
   const agoraSrv = () => Date.now() + (OPS.relogio || 0);
   const inicioVoo = v => Date.parse(`${v.data}T${v.acionamento}:00-03:00`);
   const somaMin = (hm, min) => { const [h, m] = hm.split(':').map(Number), t = (h * 60 + m + min) % 1440; return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; };
-  function voosNoAr(s) {
+  // painel = true (TV): o card fica sempre na tela e traz também os outros voos do dia, cada um com a etapa em que está
+  const etapaVoo = v => `<div class="noar-etapa"><b>${esc(v.hora)}</b><span class="dot" style="background:${FITAS[v.pulseira]}"></span><span>${esc(v.pulseira.charAt(0) + v.pulseira.slice(1).toLowerCase())}</span>${v.matricula ? `<b class="noar-mat">${esc(v.matricula)}</b>` : ''}${v.embarque && ['A CONFIRMAR', 'CONFIRMADO', 'ATRASADO', 'EMBARCANDO'].includes(v.status) ? `<span>Embarque ${esc(v.embarque)}</span>` : ''}${badge(v.status)}</div>`;
+  function voosNoAr(s, painel) {
     const list = OPS.date === s ? OPS.voos.filter(v => v.data === s && v.acionamento && v.status === 'VOANDO') : [];
-    if (!list.length) return '';
+    if (!list.length && !painel) return '';
+    const ordem = { VOANDO: 0, EMBARCANDO: 1 }, peso = v => ordem[v.status] ?? 2;
+    const outros = painel && OPS.date === s ? OPS.voos.filter(v => v.data === s && v.status !== 'FINALIZADO' && !list.includes(v)).sort((a, b) => peso(a) - peso(b) || a.hora.localeCompare(b.hora)) : [];
     const linhas = list.map(v => {
       const min = PROD_MIN[v.produto] || 30;
       const nome = v.tipo === 'PRIVADO' ? 'PRIVADO ' + min : PROD_CURTO[v.produto];
@@ -511,7 +515,7 @@
           <div class="noar-ponta"><span>ETA</span><b>${somaMin(v.acionamento, min)}</b></div>
         </div></div>`;
     }).join('');
-    return `<div class="card pad noar-card"><div class="chart-head"><b>${icon('heli')} Voos no ar</b><span class="muted small">tempo de voo · tempo restante</span></div>${linhas}</div>`;
+    return `<div class="card pad noar-card"><div class="chart-head"><b>${icon('heli')} Voos no ar</b><span class="muted small">${list.length ? 'tempo de voo · tempo restante' : 'nenhum voo no ar agora'}</span></div>${linhas}${outros.map(etapaVoo).join('')}</div>`;
   }
   // atualiza só os números e a barra a cada segundo (sem redesenhar a página)
   let pedeFim = 0;
@@ -1419,11 +1423,11 @@
       <div class="tv-ciclo">Ciclo ${cycleLabel(c)}</div></div>`;
   }
   function pagePainel() {
-    // voos no ar: coluna à direita só enquanto há alguém voando (embaixo da lista cheia sairia da tela)
-    const s = today(), noAr = voosNoAr(s);
+    // voos no ar: coluna fixa à direita (embaixo da lista cheia sairia da tela)
+    const s = today();
     return `<div class="tv-top"><div class="sky"></div><a href="${HUB}" title="Menu principal"><img class="logo" src="brand/vertical-rio-logo-black.png" alt="VERTICAL.RIO"></a><span class="brand-sep" style="position:relative"></span><span class="ttl">DASHBOARD</span>
         <div class="clock">${clockHTML()}</div></div>
-      <div class="tv-main${noAr ? ' com-noar' : ''}"><div>${flightBoard(s, false)}${tvTotais(s)}</div>${noAr}</div>`;
+      <div class="tv-main com-noar"><div>${flightBoard(s, false)}${tvTotais(s)}</div>${voosNoAr(s, true)}</div>`;
   }
 
   // ---------- Operadores (login, cadastro e exclusão) ----------
